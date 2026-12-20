@@ -7,7 +7,7 @@
    URL harus berakhiran /exec, bukan /dev.
    ========================================================================== */
 
-var GAS_URL = 'https://script.google.com/macros/s/AKfycbzXneniNC8lpuVPHaygcjBbpOW1HN5z8xn0PAgRHupKw3saVfk0kslwTPOoSS6QgGKZ/exec';
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbxWDN3wozDsKXcor_0hEx6QIErkqqMmfZdwAxpzDXG9niMdpcJbq1LT_anWV9NOqg69xQ/exec';
 
 /* Tidak perlu diubah. Diisi otomatis dari server saat halaman dimuat. */
 var KONFIG = {

@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Agenda Rapat Digital</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="ikon/favicon-32.png" sizes="32x32">
+
+  <!-- PWA: aplikasi dapat dipasang ke layar utama ponsel -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#255267">
+  <link rel="apple-touch-icon" href="./ikon/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Agenda Rapat">
+  <meta name="mobile-web-app-capable" content="yes">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,11 +41,29 @@
     <form id="formLogin" autocomplete="on">
       <div class="field" style="margin-bottom:14px">
         <label for="loginEmail">Email</label>
-        <input type="email" id="loginEmail" required autocomplete="username" placeholder="nama@instansi.go.id">
+        <div class="input-aksi">
+          <svg class="input-ikon" aria-hidden="true"><use href="#ic-mail"/></svg>
+          <input type="email" id="loginEmail" class="ada-ikon" required
+                 autocomplete="username" placeholder="nama@instansi.go.id">
+        </div>
       </div>
-      <div class="field" style="margin-bottom:18px">
+      <div class="field" style="margin-bottom:14px">
         <label for="loginPass">Kata Sandi</label>
-        <input type="password" id="loginPass" required autocomplete="current-password" placeholder="••••••••">
+        <div class="input-aksi">
+          <svg class="input-ikon" aria-hidden="true"><use href="#ic-lock"/></svg>
+          <input type="password" id="loginPass" class="ada-ikon ada-mata" required
+                 autocomplete="current-password" placeholder="Masukkan kata sandi">
+          <button type="button" class="input-mata" id="btnLihatSandi" aria-label="Tampilkan kata sandi"
+                  aria-pressed="false" onclick="App.lihatSandi()">
+            <svg aria-hidden="true"><use href="#ic-eye"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="login-baris">
+        <label class="cek-kecil" for="loginIngat">
+          <input type="checkbox" id="loginIngat"> <span>Ingat saya</span>
+        </label>
+        <span class="login-sesi">Sesi berlaku 8 jam</span>
       </div>
       <button type="submit" class="btn btn-primary btn-block" id="btnLogin">Masuk</button>
     </form>
@@ -92,6 +119,10 @@
 
       <button class="icon-btn" id="btnSearchMobile" onclick="App.toggleSearchMobile()" aria-label="Cari">
         <svg><use href="#ic-search"/></svg>
+      </button>
+      <button class="icon-btn hidden" onclick="Pwa.pasang()" id="btnPasang"
+              aria-label="Pasang aplikasi ke layar utama" title="Pasang aplikasi ke layar utama">
+        <svg><use href="#ic-download"/></svg>
       </button>
       <button class="icon-btn" onclick="App.toggleTema()" id="btnTema" aria-label="Ganti mode tampilan">
         <svg id="icTema"><use href="#ic-moon"/></svg>
@@ -275,6 +306,7 @@
             <h2 class="card-title">Daftar Kehadiran Real-time</h2>
             <div class="btn-row">
               <button class="btn btn-soft btn-sm" onclick="Resume.muatKehadiran(true)"><svg><use href="#ic-refresh"/></svg> Segarkan</button>
+              <button class="btn btn-soft btn-sm" onclick="Notif.formUndangan()"><svg><use href="#ic-send"/></svg> Kirim Undangan</button>
               <button class="btn btn-primary btn-sm" onclick="Resume.buatQr()"><svg><use href="#ic-qr"/></svg> Buat QR Code</button>
             </div>
           </div>
@@ -369,7 +401,7 @@
           <div class="card-head">
             <h2 class="card-title">Master Pegawai</h2>
             <div class="btn-row">
-              <button class="btn btn-soft btn-sm" onclick="Pegawai.formImpor()"><svg><use href="#ic-upload"/></svg> Impor CSV</button>
+              <button class="btn btn-soft btn-sm" onclick="Pegawai.formImpor()"><svg><use href="#ic-upload"/></svg> Impor Data</button>
               <button class="btn btn-primary btn-sm" onclick="Pegawai.form()"><svg><use href="#ic-plus"/></svg> Tambah Pegawai</button>
             </div>
           </div>
@@ -397,6 +429,7 @@
           <button class="tab on" onclick="Setting.tab('identitas',this)">Identitas &amp; Tema</button>
           <button class="tab" onclick="Setting.tab('kehadiran',this)">Halaman Kehadiran</button>
           <button class="tab" onclick="Setting.tab('akun',this)">Akun Pengguna</button>
+          <button class="tab" onclick="Setting.tab('notifikasi',this)">Notifikasi</button>
           <button class="tab" onclick="Setting.tab('log',this)">Log Aktivitas</button>
           <button class="tab" onclick="Setting.tab('migrasi',this)">Migrasi Data</button>
         </div>
@@ -783,6 +816,150 @@
           </div>
         </div>
 
+        <!-- 8c-2. Notifikasi WhatsApp & Email -->
+        <div id="set-notifikasi" class="hidden">
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Saluran Pemberitahuan</h2>
+                <p class="card-sub">Undangan rapat dan resume dikirim otomatis ke peserta.
+                   Pengiriman berjalan di latar belakang, jadi tidak memperlambat aplikasi.</p>
+              </div>
+              <span class="lencana-trigger" id="notifTrigger">—</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="saluran" id="kartuWa">
+                <div class="saluran-kepala">
+                  <div class="tile tile-1"><svg><use href="#ic-wa"/></svg></div>
+                  <div>
+                    <b>WhatsApp</b>
+                    <div class="card-sub">Lewat gateway Fonnte</div>
+                  </div>
+                  <label class="sakelar">
+                    <input type="checkbox" id="notifWa"><span class="jalur"></span>
+                  </label>
+                </div>
+                <div class="field" style="margin-top:14px">
+                  <label for="notifToken">Token perangkat Fonnte</label>
+                  <div class="input-aksi">
+                    <input type="password" id="notifToken" autocomplete="off"
+                           placeholder="Biarkan kosong bila tidak ingin mengubah">
+                    <button type="button" class="input-mata" onclick="Notif.lihatToken()"
+                            aria-label="Tampilkan token" aria-pressed="false" id="btnLihatToken">
+                      <svg aria-hidden="true"><use href="#ic-eye"/></svg>
+                    </button>
+                  </div>
+                  <p class="bantuan" id="notifTokenInfo">Belum diisi.</p>
+                </div>
+                <div class="aksi-uji">
+                  <input type="tel" id="ujiWa" placeholder="08xxxxxxxxxx" inputmode="numeric">
+                  <button class="btn btn-outline btn-sm" onclick="Notif.uji('WA')">
+                    <svg><use href="#ic-send"/></svg> Kirim Uji
+                  </button>
+                </div>
+              </div>
+
+              <div class="saluran" id="kartuEmail">
+                <div class="saluran-kepala">
+                  <div class="tile tile-2"><svg><use href="#ic-mail"/></svg></div>
+                  <div>
+                    <b>Email</b>
+                    <div class="card-sub">Lewat akun Google pemilik skrip</div>
+                  </div>
+                  <label class="sakelar">
+                    <input type="checkbox" id="notifEmail"><span class="jalur"></span>
+                  </label>
+                </div>
+                <p class="bantuan" style="margin-top:14px" id="notifKuota">Sisa kuota email hari ini: —</p>
+                <div class="aksi-uji">
+                  <input type="email" id="ujiEmail" placeholder="nama@instansi.go.id">
+                  <button class="btn btn-outline btn-sm" onclick="Notif.uji('EMAIL')">
+                    <svg><use href="#ic-send"/></svg> Kirim Uji
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Kejadian yang Memicu Pemberitahuan</h2>
+            <p class="card-sub">Tentukan saluran mana yang dipakai untuk tiap kejadian.</p>
+            <div class="table-scroll" style="margin-top:12px">
+              <table class="data">
+                <thead><tr>
+                  <th>Kejadian</th>
+                  <th style="width:110px" class="c">WhatsApp</th>
+                  <th style="width:110px" class="c">Email</th>
+                </tr></thead>
+                <tbody id="tblMatriks"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2 class="card-title">Templat Pesan</h2>
+              <p class="card-sub">Penanda tersedia: {nama} {kegiatan} {tanggal} {jam} {tempat} {tautan} {instansi}</p>
+              <div class="field" style="margin-top:12px">
+                <label for="tplUndangan">Undangan rapat</label>
+                <textarea id="tplUndangan" rows="7" placeholder="Kosongkan untuk memakai templat bawaan"></textarea>
+              </div>
+              <div class="field" style="margin-top:12px">
+                <label for="tplResume">Resume terbit</label>
+                <textarea id="tplResume" rows="5" placeholder="Kosongkan untuk memakai templat bawaan"></textarea>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">Laju Pengiriman</h2>
+              <p class="card-sub">Mengirim beruntun tanpa jeda membuat nomor WhatsApp mudah diblokir.</p>
+              <div class="field" style="margin-top:12px">
+                <label for="notifBatch">Pesan per putaran</label>
+                <select id="notifBatch">
+                  <option value="10">10 pesan</option>
+                  <option value="20">20 pesan</option>
+                  <option value="50">50 pesan</option>
+                </select>
+              </div>
+              <div class="grid-2" style="margin-top:12px">
+                <div class="field">
+                  <label for="notifJedaMin">Jeda minimum (detik)</label>
+                  <input type="number" id="notifJedaMin" min="0" max="60" step="1">
+                </div>
+                <div class="field">
+                  <label for="notifJedaMaks">Jeda maksimum (detik)</label>
+                  <input type="number" id="notifJedaMaks" min="0" max="120" step="1">
+                </div>
+              </div>
+              <div class="antrian-ringkas" id="notifAntrian"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Riwayat Pengiriman Terakhir</h2>
+              <button class="btn btn-soft btn-sm" onclick="Notif.muat()"><svg><use href="#ic-refresh"/></svg> Segarkan</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data">
+                <thead><tr>
+                  <th style="width:90px">Kanal</th><th>Tujuan</th><th>Kejadian</th>
+                  <th style="width:110px" class="c">Status</th><th>Keterangan</th>
+                </tr></thead>
+                <tbody id="tblNotif"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="Notif.simpan()">
+              <svg><use href="#ic-save"/></svg> Simpan Pengaturan Notifikasi
+            </button>
+          </div>
+        </div>
+
         <!-- 8d. Log Aktivitas -->
         <div id="set-log" class="hidden">
           <div class="card">
@@ -855,5 +1032,6 @@
 <script src="js/ikon.js"></script>
 <script src="js/inti.js"></script>
 <script src="js/app.js"></script>
+<script src="js/pwa.js"></script>
 </body>
 </html>

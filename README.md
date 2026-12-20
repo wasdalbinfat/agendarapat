@@ -16,6 +16,10 @@ di repositori ini).
 | `js/inti.js` | Utilitas, lapisan API `fetch`, toast, modal, kanvas tanda tangan |
 | `js/app.js` | Logika halaman pengelola |
 | `js/absen.js` | Logika halaman absensi |
+| `js/pwa.js` | Pendaftaran PWA & tombol pasang ke layar utama |
+| `manifest.json` | Identitas aplikasi saat dipasang di ponsel |
+| `sw.js` | Service worker: halaman tetap terbuka saat sinyal lemah |
+| `ikon/` | Ikon aplikasi (192, 512, maskable, apple-touch, favicon) |
 | `.nojekyll` | Mematikan pemrosesan Jekyll di GitHub Pages |
 
 ## Cara pakai singkat
@@ -25,4 +29,16 @@ di repositori ini).
 3. Buka aplikasi, masuk sebagai Admin, lalu isi **URL Frontend** di
    Pengaturan → Identitas & Tema dengan alamat GitHub Pages Anda.
 
-Panduan lengkap ada di `PANDUAN-MIGRASI.md`.
+## Catatan PWA
+
+Aplikasi ini dapat dipasang ke layar utama ponsel. Agar itu berjalan,
+GitHub Pages **wajib** diakses lewat HTTPS (aktifkan *Enforce HTTPS* di
+Settings → Pages) dan seluruh berkas di atas harus berada pada struktur
+folder yang sama seperti di repositori ini.
+
+Setiap kali Anda mengubah berkas frontend, naikkan nomor versi pada baris
+`var VERSI = 'arp-v2.0.0';` di `sw.js`. Tanpa itu, peramban pengguna masih
+menyajikan salinan lama dari cache.
+
+Panduan pemasangan lengkap ada pada Artifact "Panduan Instalasi" yang
+disertakan bersama berkas ini.

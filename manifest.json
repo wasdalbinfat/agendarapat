@@ -1,0 +1,48 @@
+{
+  "name": "Agenda Rapat Digital",
+  "short_name": "Agenda Rapat",
+  "description": "Agenda rapat, absensi QR, tanda tangan digital, dan resume rapat dalam satu aplikasi.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#C9E1EB",
+  "theme_color": "#255267",
+  "categories": ["productivity", "business", "government"],
+  "icons": [
+    {
+      "src": "./ikon/ikon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./ikon/ikon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./ikon/ikon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buat Agenda Baru",
+      "short_name": "Agenda Baru",
+      "url": "./index.html?pintasan=agenda-baru",
+      "icons": [{ "src": "./ikon/ikon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "QR Absensi",
+      "short_name": "QR Absensi",
+      "url": "./index.html?pintasan=qr",
+      "icons": [{ "src": "./ikon/ikon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

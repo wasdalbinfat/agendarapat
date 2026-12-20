@@ -13,12 +13,8 @@ var App = {
     Tema.terapkanAwal();
     this.pasangListener();
 
-    if (/GANTI_DENGAN_ID_DEPLOYMENT/.test(GAS_URL)) {
-      this.layarPesan('Alamat API belum diisi',
-        'Buka berkas <b>js/config.js</b>, ganti nilai <b>GAS_URL</b> dengan URL Web App Apps Script Anda ' +
-        '(berakhiran <b>/exec</b>), lalu unggah ulang ke GitHub.');
-      return;
-    }
+    var salah = this.periksaUrl(GAS_URL);
+    if (salah) { this.layarGagal(salah.judul, salah.sebab, salah.perbaikan); return; }
 
     // Identitas aplikasi diambil lebih dulu agar layar masuk sudah berlogo benar
     Api.call('konfigPublik', [], { loader: false, diam: true })
@@ -29,17 +25,111 @@ var App = {
       .catch(function (e) {
         var pesan = String(e.message || '');
         if (/belum di-setup/i.test(pesan)) {
-          App.layarPesan('Aplikasi belum di-setup',
-            'Buka editor Apps Script, jalankan fungsi <b>setupAplikasi()</b> satu kali, lalu muat ulang halaman ini.');
+          App.layarGagal('Aplikasi belum di-setup',
+            'Alamat server sudah benar, tetapi databasenya belum dibuat.',
+            ['Buka editor Apps Script.',
+             'Pilih fungsi <b>setupAplikasi</b>, lalu klik <b>Jalankan</b>.',
+             'Tunggu log menulis <b>SETUP BERHASIL</b>, lalu muat ulang halaman ini.']);
+        } else if (/bukan JSON/i.test(pesan)) {
+          App.layarGagal('Server membalas halaman, bukan data',
+            'Biasanya ini berarti deployment masih meminta login Google.',
+            ['Apps Script → <b>Deploy</b> → <b>Kelola deployment</b> → ikon pensil.',
+             'Setel <b>Who has access</b> menjadi <b>Anyone</b> (bukan "Anyone with Google account").',
+             'Setel <b>Version</b> menjadi <b>New version</b>, lalu <b>Deploy</b>.']);
         } else {
-          App.layarPesan('Tidak dapat menghubungi server', esc(pesan) +
-            '<br><br>Periksa <b>GAS_URL</b> di js/config.js dan pastikan deployment disetel ' +
-            '<b>Execute as: Me</b> serta <b>Who has access: Anyone</b>.');
+          var langkah = ['Tekan tombol <b>Tes koneksi</b> di atas. Tab baru akan terbuka.',
+             'Bila tab itu <b>meminta login Google</b> atau menampilkan halaman error: deployment belum disetel ' +
+               '<b>Who has access: Anyone</b>. Perbaiki lewat <b>Deploy → Kelola deployment → pensil</b>, ' +
+               'lalu pilih <b>Version: New version</b> dan <b>Deploy</b>.',
+             'Bila tab itu menampilkan tulisan diawali <code>{"success":true</code>: backend sehat, ' +
+               'berarti masalahnya di jaringan atau pemblokir iklan Anda. Coba jendela penyamaran.',
+             'Bila tab itu <b>tidak terbuka sama sekali</b>: alamat di <b>js/config.js</b> salah ketik.'];
+          if (!App.urlBaku(GAS_URL)) {
+            langkah.push('Alamat di atas tidak berbentuk baku. Yang baku diawali ' +
+              '<code>https://script.google.com/macros/s/</code> dan diakhiri <code>/exec</code>, ' +
+              'tanpa tanda tanya atau garis miring tambahan.');
+          }
+          App.layarGagal('Tidak dapat menghubungi server',
+            'Peramban tidak mendapat jawaban apa pun dari alamat di atas.', langkah);
         }
       });
   },
 
-  /** Tampilkan pesan pada kartu login, dipakai saat aplikasi belum siap dipakai. */
+  /**
+   * Memeriksa bentuk GAS_URL sebelum satu pun permintaan dikirim. Kesalahan
+   * yang bisa dikenali dari bentuknya lebih baik dilaporkan apa adanya
+   * daripada dibiarkan muncul sebagai "gagal menghubungi server".
+   * @return {?{judul: string, sebab: string, perbaikan: Array<string>}}
+   */
+  periksaUrl: function (u) {
+    u = String(u || '').trim();
+
+    if (!u || /GANTI_DENGAN_ID_DEPLOYMENT/.test(u)) {
+      return { judul: 'Alamat server belum diisi',
+        sebab: 'Berkas <b>js/config.js</b> masih berisi alamat contoh.',
+        perbaikan: ['Buka <b>js/config.js</b>, ganti nilai <b>GAS_URL</b> dengan URL Web App Anda.',
+                    'Simpan, lalu kirim ulang ke GitHub: <code>git add . &amp;&amp; git commit -m "isi config" &amp;&amp; git push</code>.'] };
+    }
+
+    if (/\/dev$/.test(u)) {
+      return { judul: 'Alamat yang dipakai salah jenis',
+        sebab: 'URL berakhiran <b>/dev</b>. Alamat itu hanya bisa dibuka oleh pemilik skrip ' +
+               'dan selalu meminta login Google, sehingga peserta rapat tidak akan bisa mengaksesnya.',
+        perbaikan: ['Apps Script → <b>Deploy</b> → <b>Kelola deployment</b>.',
+                    'Salin <b>URL Aplikasi web</b> yang berakhiran <b>/exec</b>.',
+                    'Tempel ke <b>js/config.js</b>, simpan, lalu kirim ulang ke GitHub.'] };
+    }
+
+    /* Bentuk lain TIDAK diblokir. Alamat yang tampak ganjil bisa saja benar —
+       misalnya bila dilewatkan proksi instansi — jadi permintaannya tetap
+       dicoba. Bila gagal, bentuk URL disebut sebagai salah satu kemungkinan
+       di layar diagnosis. */
+    return null;
+  },
+
+  /** Benar-benar berbentuk URL Web App Apps Script yang baku? */
+  urlBaku: function (u) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(u || '').trim());
+  },
+
+  /**
+   * Layar kegagalan yang bisa dipakai mendiagnosis sendiri: menampilkan alamat
+   * yang benar-benar dipakai, sebabnya, langkah perbaikan bernomor, dan tombol
+   * tes koneksi. Tes itu dibuka di tab baru, jadi lolos dari pembatasan CORS
+   * yang justru menyembunyikan jawaban server di dalam aplikasi.
+   */
+  layarGagal: function (judul, sebab, langkah) {
+    var u = String(GAS_URL || '').trim();
+    // Tombol tes berlaku untuk alamat http(s) apa pun yang sah, bukan hanya
+    // yang berbentuk baku: justru alamat ganjil yang paling perlu diuji.
+    var bisaUji = /^https?:\/\/[^\s]+$/.test(u) && !/GANTI_DENGAN_ID_DEPLOYMENT/.test(u);
+
+    var html =
+      '<div class="state-box err"><div class="ic">' + ikon('alert') + '</div>' +
+        '<h2>' + esc(judul) + '</h2>' +
+        '<p>' + sebab + '</p>' +
+      '</div>' +
+      '<div class="diag">' +
+        '<div class="diag-baris">' +
+          '<span class="diag-label">Alamat yang dipakai</span>' +
+          '<code class="diag-url">' + esc(u || '(kosong)') + '</code>' +
+        '</div>' +
+        (bisaUji
+          ? '<a class="btn btn-primary btn-block" target="_blank" rel="noopener" href="' +
+              esc(u + '?action=ping') + '">' + ikon('link') + ' Tes koneksi di tab baru</a>'
+          : '') +
+        '<ol class="diag-langkah">' +
+          langkah.map(function (x) { return '<li>' + x + '</li>'; }).join('') +
+        '</ol>' +
+        '<button class="btn btn-soft btn-block" onclick="window.location.reload()">' +
+          ikon('refresh') + ' Muat ulang halaman</button>' +
+      '</div>';
+
+    $('screenLogin').classList.remove('hidden');
+    $('formLogin').innerHTML = html;
+  },
+
+  /** Pesan sederhana tanpa langkah perbaikan. */
   layarPesan: function (judul, isiHtml) {
     $('screenLogin').classList.remove('hidden');
     $('formLogin').innerHTML =
@@ -69,6 +159,9 @@ var App = {
       this.pulihkanCache();        // tampilkan data lama dahulu (instan)
       this.muatBootstrap(true);    // lalu segarkan di latar belakang
     } else {
+      // Kembalikan pilihan "Ingat saya" dari kunjungan sebelumnya.
+      var cek = $('loginIngat');
+      if (cek && LS.get(LS.INGAT) === '1') cek.checked = true;
       $('screenLogin').classList.remove('hidden');
     }
   },
@@ -124,9 +217,25 @@ var App = {
   },
 
   /* ---- Autentikasi ---- */
+
+  /** Menampilkan atau menyembunyikan kata sandi pada layar login. */
+  lihatSandi: function () {
+    var inp = $('loginPass');
+    var btn = $('btnLihatSandi');
+    if (!inp || !btn) return;
+    var tampil = inp.type === 'password';
+    inp.type = tampil ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+    btn.setAttribute('aria-label', tampil ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    var use = btn.querySelector('use');
+    if (use) use.setAttribute('href', tampil ? '#ic-eye-off' : '#ic-eye');
+    inp.focus();
+  },
+
   login: function () {
     var email = $('loginEmail').value.trim();
     var pass = $('loginPass').value;
+    var ingat = !!($('loginIngat') && $('loginIngat').checked);
     var btn = $('btnLogin');
     btn.disabled = true;
     btn.innerHTML = '<span class="mini-spin"></span> Memproses...';
@@ -134,8 +243,12 @@ var App = {
     Api.call('login', [email, pass], { loader: false })
       .then(function (d) {
         S.token = d.token;
-        LS.set(LS.TOKEN, d.token);
+        /* Dicentang: token bertahan setelah peramban ditutup.
+           Tidak dicentang: token hilang begitu tab ditutup. */
+        if (ingat) { LS.set(LS.TOKEN, d.token); LS.set(LS.INGAT, '1'); }
+        else { LS.setSesi(LS.TOKEN, d.token); LS.del(LS.INGAT); }
         $('loginPass').value = '';
+        App.resetMataSandi();
         Toast.ok('Selamat datang, ' + d.user.nama + '!');
         App.muatBootstrap(false);
       })
@@ -146,13 +259,27 @@ var App = {
       });
   },
 
+  /** Kembalikan kolom sandi ke keadaan tersembunyi. */
+  resetMataSandi: function () {
+    var inp = $('loginPass');
+    var btn = $('btnLihatSandi');
+    if (!inp || !btn) return;
+    inp.type = 'password';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', 'Tampilkan kata sandi');
+    var use = btn.querySelector('use');
+    if (use) use.setAttribute('href', '#ic-eye');
+  },
+
   logout: function () {
     Modal.konfirmasi('Keluar Aplikasi', 'Anda yakin ingin keluar dari aplikasi?', function () {
       Api.kirim('logout', [S.token]);
       LS.del(LS.TOKEN);
       LS.del(LS.CACHE);
       S.token = null; S.user = null;
+      Resume.hentikanPantau();
       $('screenApp').classList.add('hidden');
+      App.resetMataSandi();
       $('screenLogin').classList.remove('hidden');
       Toast.info('Anda telah keluar.');
     }, 'Keluar');
@@ -162,7 +289,9 @@ var App = {
     Loader.paksaTutup();
     LS.del(LS.TOKEN); LS.del(LS.CACHE);
     S.token = null;
+    Resume.hentikanPantau();
     $('screenApp').classList.add('hidden');
+    this.resetMataSandi();
     $('screenLogin').classList.remove('hidden');
     Toast.warn('Sesi Anda berakhir. Silakan masuk kembali.');
   },
@@ -283,6 +412,10 @@ var App = {
       requestAnimationFrame(function () { Dashboard.gambarGrafik(); });
     }
     if (halaman === 'laporan' && !$('lapDari').value) Laporan.pintasan('bulan');
+
+    // Penyegaran daftar hadir hanya hidup selama halaman resume dibuka.
+    if (halaman === 'resume') Resume.mulaiPantau();
+    else Resume.hentikanPantau();
   },
 
   /* ---- Sidebar mobile ---- */
@@ -757,7 +890,8 @@ var Resume = {
         $('resumeStatus').className = 'badge badge-berlangsung';
         $('resumeStatus').textContent = 'Sedang Berlangsung';
         App.muatBootstrap(true);
-        Qr.tampilkan(d.url, S.agendaAktif.Kegiatan);
+        Resume.mulaiPantau();
+        Qr.tampilkan(d.url, S.agendaAktif);
       });
     };
 
@@ -766,6 +900,64 @@ var Resume = {
     } else {
       this.simpan(true).then(lanjut).catch(function () {});
     }
+  },
+
+  /* ---- Penyegaran otomatis daftar hadir ----------------------------------
+     Selama rapat berlangsung, peserta memindai QR satu per satu dan notulis
+     ingin melihat namanya muncul tanpa menekan apa pun. Supaya itu tidak
+     berubah menjadi pemborosan kuota eksekusi GAS, penyegaran hanya berjalan
+     bila ketiganya terpenuhi: halaman resume terbuka, status rapat masih
+     Berlangsung, dan tab sedang dilihat. Jedanya pun melebar saat tidak ada
+     interaksi. ------------------------------------------------------------ */
+
+  _jam: null,
+  _sentuhTerakhir: 0,
+  JEDA_AKTIF: 15000,
+  JEDA_DIAM: 60000,
+
+  mulaiPantau: function () {
+    this.hentikanPantau();
+    this._sentuhTerakhir = Date.now();
+
+    if (!this._pasangSentuh) {
+      this._pasangSentuh = true;
+      var tandai = function () { Resume._sentuhTerakhir = Date.now(); };
+      ['click', 'keydown', 'pointerdown'].forEach(function (ev) {
+        document.addEventListener(ev, tandai, { passive: true });
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && Resume._jam) {
+          Resume._sentuhTerakhir = Date.now();
+          Resume.muatKehadiran(false);     // susul perubahan selama tab tersembunyi
+        }
+      });
+    }
+
+    var denyut = function () {
+      if (!Resume.layakPantau()) return;
+      if (document.visibilityState !== 'visible') return;   // tab tersembunyi: lewati putaran ini
+      Resume.muatKehadiran(false);
+    };
+
+    this._jam = setInterval(function () {
+      if (!Resume.layakPantau()) { Resume.hentikanPantau(); return; }
+      var diam = Date.now() - Resume._sentuhTerakhir > Resume.JEDA_DIAM;
+      // Saat notulis menganggur, cukup setiap putaran keempat.
+      if (diam && (Resume._tick = (Resume._tick || 0) + 1) % 4 !== 0) return;
+      denyut();
+    }, this.JEDA_AKTIF);
+  },
+
+  hentikanPantau: function () {
+    if (this._jam) { clearInterval(this._jam); this._jam = null; }
+    this._tick = 0;
+  },
+
+  layakPantau: function () {
+    return !!(S.agendaAktif &&
+              String(S.agendaAktif.Status) === 'Berlangsung' &&
+              S.halaman === 'resume' &&
+              S.token);
   },
 
   /* ---- Tabel kehadiran ---- */
@@ -866,6 +1058,7 @@ var Resume = {
           return Api.call('akhiriRapat', [S.token, S.agendaAktif.IDAgenda]);
         }).then(function (d) {
           Toast.ok('Rapat diakhiri dan dokumen PDF terbit.');
+          Resume.hentikanPantau();
           $('resumeStatus').className = 'badge badge-selesai';
           $('resumeStatus').textContent = 'Selesai';
           App.muatBootstrap(true);
@@ -1095,20 +1288,48 @@ var Qr = {
     Api.call('mulaiRapat', [S.token, a.IDAgenda]).then(function (d) {
       a.Status = 'Berlangsung';
       App.muatBootstrap(true);
-      Qr.tampilkan(d.url, a.Kegiatan);
+      Qr.tampilkan(d.url, a);
     });
   },
 
-  tampilkan: function (url, judul) {
+  /* Agenda yang QR-nya sedang ditampilkan — dipakai saat mengunduh PNG. */
+  _aktif: null,
+
+  /**
+   * Menampilkan modal QR.
+   * @param {string} url    Tautan absensi.
+   * @param {Object|string} agenda  Objek agenda, atau sekadar nama kegiatan.
+   */
+  tampilkan: function (url, agenda) {
+    var a = (agenda && typeof agenda === 'object') ? agenda : { Kegiatan: String(agenda || '') };
+    this._aktif = { url: url, agenda: a };
+
+    var baris = [];
+    if (a.TanggalAgenda) baris.push(tglIndo(a.TanggalAgenda));
+    if (a.JamMulai) baris.push(jamRentang(a.JamMulai, a.JamSelesai));
+    if (a.Tempat) baris.push(a.Tempat);
+
     Modal.buka({
-      judul: 'QR Absensi — ' + judul,
+      judul: 'QR Code Absensi Rapat',
       tanpaFokus: true,
       isi: '<div class="qr-box">' +
-             '<p style="margin:0 0 14px;color:var(--text-muted)">Pindai dengan kamera ponsel atau Google Lens untuk mengisi kehadiran.</p>' +
+             '<div class="qr-judul">' + esc(a.Kegiatan || 'Rapat') + '</div>' +
+             (baris.length ? '<div class="qr-meta">' + esc(baris.join(' • ')) + '</div>' : '') +
              '<div class="qr-canvas" id="qrTarget"></div>' +
-             '<div class="qr-url">' + esc(url) + '</div>' +
+             '<div class="qr-ajakan">Scan di sini untuk hadir</div>' +
+             '<p class="qr-petunjuk">Arahkan kamera ponsel atau Google Lens untuk mengisi ' +
+               'daftar hadir &amp; tanda tangan digital.</p>' +
+             '<div class="qr-tautan">' +
+               '<span class="qr-url" id="qrUrlTeks">' + esc(url) + '</span>' +
+               '<button class="btn btn-soft btn-sm" onclick="Qr.salin(\'' + esc(url).replace(/'/g, "\\'") + '\')">' +
+                 ikon('link') + ' Salin Tautan</button>' +
+             '</div>' +
+             '<div class="qr-status" id="qrStatus">' +
+               '<span class="titik"></span> Aktif • Token terkunci' +
+             '</div>' +
            '</div>',
-      kaki: '<button class="btn btn-soft" onclick="Qr.salin(\'' + esc(url).replace(/'/g, "\\'") + '\')">Salin Tautan</button>' +
+      kaki: '<button class="btn btn-outline" id="btnUnduhQr" onclick="Qr.unduh()">' +
+              ikon('download') + ' Unduh QR (PNG)</button>' +
             '<button class="btn btn-primary" onclick="Modal.tutup()">Tutup</button>'
     });
 
@@ -1120,6 +1341,10 @@ var Qr = {
         if (--sisa <= 0) {
           t.innerHTML = '<div class="empty" style="padding:24px">' + ikon('alert') +
             '<div>Pustaka QR gagal dimuat. Bagikan tautan di bawah ini kepada peserta.</div></div>';
+          var b = $('btnUnduhQr');
+          if (b) b.disabled = true;      // tidak ada gambar untuk diunduh
+          var st = $('qrStatus');
+          if (st) { st.className = 'qr-status luring'; st.textContent = 'Gambar QR gagal dimuat — bagikan tautannya'; }
           return;
         }
         setTimeout(gambar, 250);
@@ -1129,6 +1354,61 @@ var Qr = {
       new QRCode(t, { text: url, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
     };
     gambar();
+  },
+
+  /**
+   * Mengunduh QR sebagai PNG berlatar putih dengan bingkai kosong di tepinya,
+   * supaya tetap terbaca pemindai saat dicetak dan ditempel di pintu ruang rapat.
+   */
+  unduh: function () {
+    var t = $('qrTarget');
+    var info = this._aktif;
+    if (!t || !info) return;
+
+    var sumber = t.querySelector('canvas');
+    var dariImg = null;
+    if (!sumber) {
+      dariImg = t.querySelector('img');
+      if (!dariImg || !dariImg.src) { Toast.warn('Gambar QR belum siap. Tunggu sebentar lalu coba lagi.'); return; }
+    }
+
+    var TEPI = 24;
+    var lukis = function (gbr, lebar, tinggi) {
+      try {
+        var k = document.createElement('canvas');
+        k.width = lebar + TEPI * 2;
+        k.height = tinggi + TEPI * 2;
+        var c = k.getContext('2d');
+        c.fillStyle = '#FFFFFF';
+        c.fillRect(0, 0, k.width, k.height);
+        c.drawImage(gbr, TEPI, TEPI, lebar, tinggi);
+        var data = k.toDataURL('image/png');
+        var a = document.createElement('a');
+        a.href = data;
+        a.download = Qr.namaBerkas(info.agenda);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        Toast.ok('QR Code tersimpan sebagai PNG.');
+      } catch (e) {
+        Toast.err('Peramban menolak mengunduh gambar QR. Gunakan tombol Salin Tautan.');
+      }
+    };
+
+    if (sumber) { lukis(sumber, sumber.width, sumber.height); return; }
+
+    var im = new Image();
+    im.onload = function () { lukis(im, im.naturalWidth || 260, im.naturalHeight || 260); };
+    im.onerror = function () { Toast.err('Gambar QR tidak dapat dibaca untuk diunduh.'); };
+    im.src = dariImg.src;
+  },
+
+  /** Nama berkas unduhan: QR-<kegiatan>-<tanggal>.png, bersih dari karakter terlarang. */
+  namaBerkas: function (a) {
+    var judul = String((a && a.Kegiatan) || 'Rapat')
+      .replace(/[^0-9A-Za-z \-_]/g, '').replace(/\s+/g, '-').substring(0, 48) || 'Rapat';
+    var tgl = String((a && a.TanggalAgenda) || '').substring(0, 10);
+    return 'QR-' + judul + (tgl ? '-' + tgl : '') + '.png';
   },
 
   salin: function (url) {
@@ -1223,21 +1503,8 @@ var Laporan = {
     var r = this.rentang();
     if (!r) return;
     Api.call('exportLaporanExcel', [S.token, r.dari, r.sampai]).then(function (d) {
-      try {
-        var bin = atob(d.base64);
-        var buf = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = d.nama;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-        Toast.ok('Berkas Excel diunduh.');
-      } catch (e) {
-        Toast.err('Peramban memblokir unduhan. Coba lagi lewat tombol Cetak PDF.');
-      }
+      if (unduhBase64(d.base64, d.nama, MIME_XLSX)) Toast.ok('Berkas Excel diunduh.');
+      else Toast.err('Peramban memblokir unduhan. Coba lagi lewat tombol Cetak PDF.');
     });
   },
 
@@ -1384,35 +1651,176 @@ var Pegawai = {
 
   formImpor: function () {
     Modal.buka({
-      judul: 'Impor Pegawai dari CSV',
-      isi: '<p class="card-sub" style="margin:0 0 12px">Urutan kolom: <b>NIK, NIP, Nama, Gelar, Instansi, Jabatan, NoTelp, L/P, Email</b>. ' +
-           'Isi NIK atau NIP, minimal salah satu. Bila baris pertama berupa judul kolom, urutan kolom bebas ' +
-           'karena pemetaan mengikuti nama judulnya. Nomor yang sudah terdaftar dilewati otomatis.</p>' +
-           '<div class="field"><label for="csvFile">Pilih berkas CSV</label><input type="file" id="csvFile" accept=".csv,text/csv"></div>' +
-           '<div class="field" style="margin-top:12px"><label for="csvTeks">Atau tempel langsung di sini</label>' +
-           '<textarea id="csvTeks" rows="6" placeholder="3273011508900004,199008152015031002,Ahmad Fauzi,S.Kom.,Dinas Kominfo,Kepala Seksi,081234567890,L,ahmad@contoh.id"></textarea></div>',
+      judul: 'Impor Data Pegawai dari Spreadsheet',
+      ukuran: 'lg',
+      isi:
+        '<p class="card-sub" style="margin:0 0 18px">Unggah berkas Excel (.xlsx) atau CSV untuk ' +
+          'menambahkan atau memperbarui data pegawai secara massal.</p>' +
+
+        '<div class="langkah">Langkah 1 — Unduh Templat</div>' +
+        '<div class="kotak-templat">' +
+          '<div class="ikon">' + ikon('sheet') + '</div>' +
+          '<p>Pastikan format kolom sesuai templat resmi (NIK, Nama, Gelar, Instansi, ' +
+            'Jabatan, NoTelp, JenisKelamin, Email).</p>' +
+          '<button type="button" class="btn btn-outline btn-sm" id="btnTemplat" onclick="Pegawai.unduhTemplat()">' +
+            ikon('download') + ' Unduh Templat (.xlsx)</button>' +
+        '</div>' +
+
+        '<div class="langkah">Langkah 2 — Unggah Berkas</div>' +
+        '<div class="zona-unggah" id="zonaImpor" tabindex="0" role="button"' +
+             ' aria-label="Pilih berkas untuk diimpor">' +
+          '<div class="ikon">' + ikon('cloud-up') + '</div>' +
+          '<div class="utama">Seret &amp; lepas berkas di sini, atau klik untuk memilih berkas</div>' +
+          '<div class="sub">Format yang didukung: .xlsx, .xls, .csv (Maks. 5 MB)</div>' +
+          '<div class="terpilih hidden" id="imporTerpilih"></div>' +
+        '</div>' +
+        '<input type="file" id="imporBerkas" class="sr-only" accept=".csv,.xlsx,.xls,text/csv">' +
+
+        '<div class="langkah">Jika ditemukan NIK yang sudah ada:</div>' +
+        '<div class="pilih-kartu">' +
+          '<label class="kartu-radio"><input type="radio" name="imporMode" value="lewati" checked>' +
+            '<span>Lewati data yang sudah ada</span></label>' +
+          '<label class="kartu-radio"><input type="radio" name="imporMode" value="perbarui">' +
+            '<span>Perbarui data yang sudah ada</span></label>' +
+        '</div>' +
+
+        '<details class="impor-tempel">' +
+          '<summary>Atau tempel data CSV langsung</summary>' +
+          '<textarea id="csvTeks" rows="5" placeholder="NIK,NIP,Nama,Gelar,Instansi,Jabatan,NoTelp,JenisKelamin,Email"></textarea>' +
+        '</details>',
+
       kaki: '<button class="btn btn-soft" onclick="Modal.tutup()">Batal</button>' +
-            '<button class="btn btn-primary" onclick="Pegawai.impor()">Impor</button>'
+            '<button class="btn btn-primary" id="btnMulaiImpor" onclick="Pegawai.impor()">' +
+              ikon('upload') + ' Mulai Impor</button>'
     });
 
-    $('csvFile').addEventListener('change', function (e) {
-      var f = e.target.files[0];
-      if (!f) return;
-      var r = new FileReader();
-      r.onload = function () { $('csvTeks').value = r.result; };
-      r.readAsText(f);
+    this._berkas = null;
+    this.pasangZonaImpor();
+  },
+
+  /** Berkas yang dipilih pengguna, menunggu tombol "Mulai Impor" ditekan. */
+  _berkas: null,
+
+  pasangZonaImpor: function () {
+    var zona = $('zonaImpor');
+    var input = $('imporBerkas');
+    if (!zona || !input) return;
+
+    var buka = function () { input.click(); };
+    zona.addEventListener('click', buka);
+    zona.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); buka(); }
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      zona.addEventListener(ev, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        zona.classList.add('seret');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      zona.addEventListener(ev, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        zona.classList.remove('seret');
+      });
+    });
+    zona.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) Pegawai.pilihBerkas(f);
+    });
+
+    input.addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) Pegawai.pilihBerkas(f);
     });
   },
 
+  pilihBerkas: function (f) {
+    var nama = String(f.name || '');
+    if (!/\.(csv|xlsx|xls)$/i.test(nama)) {
+      Toast.warn('Format tidak didukung. Gunakan berkas .xlsx, .xls, atau .csv.');
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      Toast.warn('Ukuran berkas melebihi 5 MB.');
+      return;
+    }
+    this._berkas = f;
+    var kb = f.size < 1024 * 1024
+      ? Math.max(1, Math.round(f.size / 1024)) + ' KB'
+      : (f.size / 1048576).toFixed(1) + ' MB';
+    var box = $('imporTerpilih');
+    if (box) {
+      box.innerHTML = ikon('check') + ' <b>' + esc(nama) + '</b> <span>(' + kb + ')</span>';
+      box.classList.remove('hidden');
+    }
+    var teks = $('csvTeks');
+    if (teks) teks.value = '';     // berkas menang atas data tempelan
+  },
+
+  unduhTemplat: function () {
+    var btn = $('btnTemplat');
+    if (btn) btn.disabled = true;
+    Api.call('templatPegawai', [S.token])
+      .then(function (d) {
+        if (unduhBase64(d.base64, d.nama, MIME_XLSX)) Toast.ok('Templat diunduh.');
+        else Toast.err('Peramban memblokir unduhan templat.');
+      })
+      .catch(function () {})
+      .then(function () { if (btn) btn.disabled = false; });
+  },
+
+  mode: function () {
+    var r = document.querySelector('input[name="imporMode"]:checked');
+    return r ? r.value : 'lewati';
+  },
+
   impor: function () {
-    var teks = $('csvTeks').value.trim();
-    if (!teks) { Toast.warn('Tidak ada data untuk diimpor.'); return; }
-    Api.call('imporPegawai', [S.token, teks]).then(function (d) {
+    var f = this._berkas;
+    var teks = $('csvTeks') ? $('csvTeks').value.trim() : '';
+    if (!f && !teks) { Toast.warn('Pilih berkas terlebih dahulu, atau tempel data CSV.'); return; }
+
+    var btn = $('btnMulaiImpor');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="mini-spin"></span> Mengimpor...'; }
+
+    var selesai = function (d) {
       S.pegawai = d.pegawai;
       Modal.tutup();
       Pegawai.render();
-      Toast.ok(d.ditambah + ' pegawai ditambahkan, ' + d.dilewati + ' baris dilewati.');
-    });
+      Toast.ok(d.ditambah + ' ditambahkan, ' + (d.diperbarui || 0) + ' diperbarui, ' +
+               d.dilewati + ' dilewati.');
+    };
+    var gagal = function () {
+      if (btn) { btn.disabled = false; btn.innerHTML = ikon('upload') + ' Mulai Impor'; }
+    };
+
+    if (!f) {
+      Api.call('imporPegawai', [S.token, teks, this.mode()]).then(selesai).catch(gagal);
+      return;
+    }
+
+    var mode = this.mode();
+    var baca = new FileReader();
+
+    if (/\.csv$/i.test(f.name)) {
+      baca.onload = function () {
+        Api.call('imporPegawai', [S.token, String(baca.result || '').trim(), mode])
+          .then(selesai).catch(gagal);
+      };
+      baca.onerror = function () { Toast.err('Berkas tidak dapat dibaca.'); gagal(); };
+      baca.readAsText(f);
+      return;
+    }
+
+    // Excel dikirim apa adanya; konversi dikerjakan di sisi server lewat Drive.
+    baca.onload = function () {
+      var hasil = String(baca.result || '');
+      var base64 = hasil.substring(hasil.indexOf(',') + 1);
+      Api.call('imporPegawaiBerkas', [S.token, base64, f.name, mode])
+        .then(selesai).catch(gagal);
+    };
+    baca.onerror = function () { Toast.err('Berkas tidak dapat dibaca.'); gagal(); };
+    baca.readAsDataURL(f);
   }
 };
 
@@ -1421,13 +1829,14 @@ var Setting = {
   jenisAset: 'logo',
 
   tab: function (nama, btn) {
-    ['identitas', 'kehadiran', 'akun', 'log', 'migrasi'].forEach(function (t) {
+    ['identitas', 'kehadiran', 'akun', 'notifikasi', 'log', 'migrasi'].forEach(function (t) {
       $('set-' + t).classList.toggle('hidden', t !== nama);
     });
     document.querySelectorAll('#page-pengaturan .tab').forEach(function (t) { t.classList.remove('on'); });
     if (btn) btn.classList.add('on');
     if (nama === 'log') this.muatLog();
     if (nama === 'kehadiran') this.renderInstansi();
+    if (nama === 'notifikasi') Notif.muat();
   },
 
   render: function () {
@@ -1687,9 +2096,16 @@ var Setting = {
     var lama = $('pwLama').value, baru = $('pwBaru').value;
     if (!lama || !baru) { Toast.warn('Isi kata sandi lama dan baru.'); return; }
     if (baru.length < 6) { Toast.warn('Kata sandi baru minimal 6 karakter.'); return; }
-    Api.call('gantiSandi', [S.token, lama, baru]).then(function () {
+    Api.call('gantiSandi', [S.token, lama, baru]).then(function (d) {
       $('pwLama').value = ''; $('pwBaru').value = '';
-      Toast.ok('Kata sandi berhasil diganti.');
+      /* Mengganti sandi mencabut seluruh sesi lama — termasuk sesi ini.
+         Server mengirim token pengganti agar pengguna tidak ikut terlempar. */
+      if (d && d.token) {
+        S.token = d.token;
+        if (LS.get(LS.INGAT) === '1') LS.set(LS.TOKEN, d.token);
+        else LS.setSesi(LS.TOKEN, d.token);
+      }
+      Toast.ok('Kata sandi berhasil diganti. Perangkat lain yang masih masuk akan diminta login ulang.');
     });
   },
 
@@ -1808,6 +2224,251 @@ var Setting = {
       jalan, 'Jalankan', false);
   }
 };
+
+/* -------------------- 16b. NOTIFIKASI WA & EMAIL -------------------- */
+var Notif = {
+  data: null,
+
+  muat: function () {
+    var self = this;
+    Api.call('getNotif', [S.token], { loader: false, diam: true })
+      .then(function (d) { self.data = d; self.render(); })
+      .catch(function () {
+        var tb = $('tblNotif');
+        if (tb) tb.innerHTML = '<tr><td colspan="5"><div class="empty">' + ikon('alert') +
+          '<div>Pengaturan notifikasi tidak dapat dimuat.</div></div></td></tr>';
+      });
+  },
+
+  render: function () {
+    var d = this.data;
+    if (!d) return;
+
+    $('notifWa').checked = !!d.waAktif;
+    $('notifEmail').checked = !!d.emailAktif;
+    $('notifBatch').value = String(d.batch);
+    $('notifJedaMin').value = d.jedaMin;
+    $('notifJedaMaks').value = d.jedaMaks;
+    $('notifToken').value = '';
+    $('tplUndangan').value = d.tplUndangan || '';
+    $('tplResume').value = d.tplResume || '';
+
+    $('notifTokenInfo').textContent = d.tokenAda
+      ? 'Tersimpan: ' + d.tokenContoh + ' — isi hanya bila ingin menggantinya.'
+      : 'Belum diisi. Ambil dari dashboard Fonnte, menu Device.';
+
+    $('notifKuota').textContent = d.kuotaEmail >= 0
+      ? 'Sisa kuota email hari ini: ' + d.kuotaEmail + ' pesan.'
+      : 'Sisa kuota email tidak dapat dibaca.';
+
+    var tr = $('notifTrigger');
+    tr.textContent = d.triggerAktif ? 'Pengirim latar belakang aktif' : 'Pengirim belum aktif';
+    tr.className = 'lencana-trigger' + (d.triggerAktif ? ' on' : '');
+
+    // Matriks kejadian
+    var m = d.matriks || {};
+    $('tblMatriks').innerHTML = Object.keys(m).map(function (k) {
+      return '<tr><td>' + esc(m[k].label || k) + '</td>' +
+        '<td class="c"><label class="sakelar kecil"><input type="checkbox" data-mat="' + esc(k) + '" data-kanal="wa"' +
+          (m[k].wa ? ' checked' : '') + '><span class="jalur"></span></label></td>' +
+        '<td class="c"><label class="sakelar kecil"><input type="checkbox" data-mat="' + esc(k) + '" data-kanal="email"' +
+          (m[k].email ? ' checked' : '') + '><span class="jalur"></span></label></td></tr>';
+    }).join('');
+
+    // Ringkasan antrean
+    var a = d.antrian || {};
+    $('notifAntrian').innerHTML =
+      '<div class="ar-item"><b>' + (a.Antri || 0) + '</b><span>Menunggu</span></div>' +
+      '<div class="ar-item"><b>' + (a.Terkirim || 0) + '</b><span>Terkirim</span></div>' +
+      '<div class="ar-item' + ((a.Gagal || 0) ? ' buruk' : '') + '"><b>' + (a.Gagal || 0) + '</b><span>Gagal</span></div>';
+
+    // Riwayat
+    var tb = $('tblNotif');
+    if (!d.terbaru || !d.terbaru.length) {
+      tb.innerHTML = '<tr><td colspan="5"><div class="empty">' + ikon('inbox') +
+        '<div>Belum ada pemberitahuan yang dikirim.</div></div></td></tr>';
+    } else {
+      tb.innerHTML = d.terbaru.map(function (r) {
+        return '<tr><td>' + ikon(r.Kanal === 'WA' ? 'wa' : 'mail') + ' ' + esc(r.Kanal) + '</td>' +
+          '<td>' + esc(r.Tujuan) + '<br><span class="card-sub">' + esc(r.Nama || '') + '</span></td>' +
+          '<td>' + esc(r.Event) + '</td>' +
+          '<td class="c">' + Notif.lencana(r.Status) + '</td>' +
+          '<td><span class="card-sub">' + esc(r.Respon || '—') + '</span></td></tr>';
+      }).join('');
+    }
+  },
+
+  lencana: function (st) {
+    var kelas = { Terkirim: 'badge-selesai', Antri: 'badge-draft',
+                  Proses: 'badge-berlangsung', Gagal: 'badge-batal' }[st] || 'badge-draft';
+    return '<span class="badge ' + kelas + '">' + esc(st) + '</span>';
+  },
+
+  lihatToken: function () {
+    var inp = $('notifToken');
+    var btn = $('btnLihatToken');
+    var tampil = inp.type === 'password';
+    inp.type = tampil ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+    var use = btn.querySelector('use');
+    if (use) use.setAttribute('href', tampil ? '#ic-eye-off' : '#ic-eye');
+  },
+
+  kumpulkanMatriks: function () {
+    var out = {};
+    document.querySelectorAll('#tblMatriks input[data-mat]').forEach(function (el) {
+      var k = el.dataset.mat;
+      out[k] = out[k] || {};
+      out[k][el.dataset.kanal] = el.checked;
+    });
+    return out;
+  },
+
+  simpan: function () {
+    var min = parseFloat($('notifJedaMin').value);
+    var maks = parseFloat($('notifJedaMaks').value);
+    if (isNaN(min) || isNaN(maks)) { Toast.warn('Isi jeda minimum dan maksimum.'); return; }
+    if (maks < min) { Toast.warn('Jeda maksimum tidak boleh lebih kecil dari jeda minimum.'); return; }
+
+    var waNyala = $('notifWa').checked;
+    var token = $('notifToken').value.trim();
+    if (waNyala && !token && !(this.data && this.data.tokenAda)) {
+      Toast.warn('Isi token Fonnte terlebih dahulu sebelum menyalakan WhatsApp.');
+      return;
+    }
+
+    var self = this;
+    var lanjut = function () {
+      return Api.call('simpanNotifPengaturan', [S.token, {
+        waAktif: waNyala,
+        emailAktif: $('notifEmail').checked,
+        batch: $('notifBatch').value,
+        jedaMin: min, jedaMaks: maks,
+        matriks: self.kumpulkanMatriks(),
+        tplUndangan: $('tplUndangan').value,
+        tplResume: $('tplResume').value
+      }]);
+    };
+
+    // Token disimpan lewat jalur rahasia terpisah, bukan bersama pengaturan biasa.
+    var awal = token
+      ? Api.call('simpanRahasia', [S.token, { FONNTE_TOKEN: token }])
+      : Promise.resolve(null);
+
+    awal.then(lanjut).then(function (d) {
+      self.data = d;
+      self.render();
+      Toast.ok('Pengaturan notifikasi tersimpan.');
+    }).catch(function () {});
+  },
+
+  uji: function (kanal) {
+    var tujuan = (kanal === 'WA' ? $('ujiWa') : $('ujiEmail')).value.trim();
+    if (!tujuan) { Toast.warn('Isi tujuan pesan percobaan.'); return; }
+
+    var token = $('notifToken').value.trim();
+    var awal = (kanal === 'WA' && token)
+      ? Api.call('simpanRahasia', [S.token, { FONNTE_TOKEN: token }])
+      : Promise.resolve(null);
+
+    awal.then(function () {
+      return Api.call('ujiNotif', [S.token, kanal, tujuan]);
+    }).then(function () {
+      Toast.ok('Pesan percobaan terkirim. Silakan periksa.');
+      Notif.muat();
+    }).catch(function () {});
+  },
+
+  /* ---- Undangan dari halaman resume ---- */
+  formUndangan: function () {
+    if (!S.agendaAktif || !$('resumeId').value) {
+      Toast.warn('Simpan agenda terlebih dahulu.');
+      return;
+    }
+    var pegawai = (S.pegawai || []).filter(function (p) {
+      return String(p.Aktif).toLowerCase() !== 'false';
+    });
+    if (!pegawai.length) { Toast.warn('Belum ada data pegawai.'); return; }
+
+    Modal.buka({
+      ukuran: 'lg',
+      judul: 'Kirim Undangan Rapat',
+      isi: '<p class="card-sub" style="margin:0 0 14px">Pilih pegawai yang akan diundang. ' +
+             'Pesan masuk antrean dan dikirim di latar belakang.</p>' +
+           '<div class="field" style="margin-bottom:12px">' +
+             '<input type="search" id="cariUndang" placeholder="Cari nama atau instansi...">' +
+           '</div>' +
+           '<div class="pilih-semua">' +
+             '<label class="cek-kecil"><input type="checkbox" id="undangSemua" onchange="Notif.toggleSemua()">' +
+               '<span>Pilih semua</span></label>' +
+             '<span class="card-sub" id="undangJumlah">0 dipilih</span>' +
+           '</div>' +
+           '<div class="daftar-pilih" id="daftarUndang"></div>',
+      kaki: '<button class="btn btn-soft" onclick="Modal.tutup()">Batal</button>' +
+            '<button class="btn btn-primary" id="btnKirimUndangan" onclick="Notif.kirimUndangan()">' +
+              ikon('send') + ' Kirim Undangan</button>'
+    });
+
+    this.renderPilihan(pegawai);
+    $('cariUndang').addEventListener('input', debounce(function (e) {
+      var q = e.target.value.toLowerCase();
+      Notif.renderPilihan(pegawai.filter(function (p) {
+        return (String(p.Nama) + ' ' + String(p.Instansi)).toLowerCase().indexOf(q) > -1;
+      }));
+    }, 250));
+  },
+
+  renderPilihan: function (daftar) {
+    $('daftarUndang').innerHTML = daftar.map(function (p) {
+      var optOut = String(p.OptOutNotif).toLowerCase() === 'true';
+      var kontak = [];
+      if (p.NoTelp) kontak.push('WA');
+      if (p.Email) kontak.push('Email');
+
+      return '<label class="baris-pilih' + (optOut ? ' menolak' : '') + '">' +
+        '<input type="checkbox" value="' + esc(p.id) + '"' + (optOut ? ' disabled' : '') +
+          ' onchange="Notif.hitungPilihan()">' +
+        '<span class="isi"><b>' + esc(p.Nama) + '</b>' +
+          '<span class="card-sub">' + esc(p.Instansi || '-') + '</span></span>' +
+        '<span class="tanda">' + (optOut ? 'Menolak notifikasi'
+            : (kontak.length ? kontak.join(' · ') : 'Tanpa kontak')) + '</span>' +
+      '</label>';
+    }).join('');
+    this.hitungPilihan();
+  },
+
+  toggleSemua: function () {
+    var on = $('undangSemua').checked;
+    document.querySelectorAll('#daftarUndang input[type=checkbox]:not(:disabled)')
+      .forEach(function (el) { el.checked = on; });
+    this.hitungPilihan();
+  },
+
+  hitungPilihan: function () {
+    var n = document.querySelectorAll('#daftarUndang input[type=checkbox]:checked').length;
+    var lbl = $('undangJumlah');
+    if (lbl) lbl.textContent = n + ' dipilih';
+  },
+
+  kirimUndangan: function () {
+    var ids = [];
+    document.querySelectorAll('#daftarUndang input[type=checkbox]:checked')
+      .forEach(function (el) { ids.push(el.value); });
+    if (!ids.length) { Toast.warn('Pilih minimal satu pegawai.'); return; }
+
+    var btn = $('btnKirimUndangan');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="mini-spin"></span> Mengantrekan...';
+
+    Api.call('kirimUndangan', [S.token, S.agendaAktif.IDAgenda, ids])
+      .then(function () { Modal.tutup(); })
+      .catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = ikon('send') + ' Kirim Undangan';
+      });
+  }
+};
+
 
 /* -------------------- 16b. PENYUNTING GAMBAR (geser & perbesar) -------------------- */
 var Potong = {

@@ -41,9 +41,24 @@ var LS = {
   TOKEN: 'arp_token',
   TEMA: 'arp_tema',
   CACHE: 'arp_cache',
-  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  INGAT: 'arp_ingat',
+  get: function (k) {
+    try {
+      var v = localStorage.getItem(k);
+      if (v !== null) return v;
+      return sessionStorage.getItem(k);
+    } catch (e) { return null; }
+  },
   set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  /* Disimpan hanya selama tab terbuka — dipakai saat "Ingat saya" tidak dicentang,
+     supaya token hilang begitu peramban ditutup. */
+  setSesi: function (k, v) {
+    try { localStorage.removeItem(k); sessionStorage.setItem(k, v); } catch (e) {}
+  },
+  del: function (k) {
+    try { localStorage.removeItem(k); } catch (e) {}
+    try { sessionStorage.removeItem(k); } catch (e) {}
+  }
 };
 
 /* -------------------- 2. UTILITAS -------------------- */
@@ -62,6 +77,36 @@ function tglIndo(iso) {
   var d = new Date(String(iso).substring(0, 10) + 'T00:00:00');
   if (isNaN(d)) return String(iso).substring(0, 10);
   return d.getDate() + ' ' + b[d.getMonth()] + ' ' + d.getFullYear();
+}
+/**
+ * Simpan data base64 dari server sebagai berkas unduhan.
+ * @return {boolean} false bila peramban menolak membuat unduhan.
+ */
+function unduhBase64(base64, nama, mime) {
+  try {
+    var bin = atob(String(base64 || ''));
+    var buf = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    var blob = new Blob([buf], { type: mime || 'application/octet-stream' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nama || 'berkas';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+var MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** "09:00 - 11:30 WIB"; jam selesai boleh kosong. */
+function jamRentang(mulai, selesai) {
+  var a = String(mulai || '').substring(0, 5);
+  var b = String(selesai || '').substring(0, 5);
+  if (!a) return '';
+  return (b ? a + ' - ' + b : a) + ' WIB';
 }
 function waktuIndo(iso) {
   if (!iso) return '-';
@@ -95,7 +140,41 @@ function badgeStatus(st) {
  * sehingga permintaan gagal oleh CORS.
  */
 var Api = {
+  /* Permintaan baca yang sedang berjalan, supaya dua pemanggil yang meminta
+     hal yang sama persis menumpang satu panggilan jaringan, bukan dua. */
+  _berjalan: {},
+  /* Setiap operasi tulis menaikkan nomor ini sehingga pembacaan setelahnya
+     tidak boleh lagi menumpang hasil yang diminta sebelum perubahan. */
+  _epoch: 0,
+
+  /** Aksi baca murni — aman untuk digabungkan. */
+  _baca: function (aksi) {
+    return /^(ping|konfigPublik|get|cari|pratinjau)/.test(String(aksi));
+  },
+
   call: function (aksi, args, opsi) {
+    opsi = opsi || {};
+
+    if (!this._baca(aksi)) {
+      this._epoch++;                    // data berubah: hasil lama tidak boleh dipakai ulang
+      return this._jalan(aksi, args, opsi);
+    }
+
+    var kunci = this._epoch + '|' + aksi + '|' + JSON.stringify(args || []);
+    if (this._berjalan[kunci]) {
+      if (opsi.loader !== false) Loader.hide();   // penumpang tidak membuka loader kedua
+      return this._berjalan[kunci];
+    }
+
+    var self = this;
+    var janji = this._jalan(aksi, args, opsi);
+    this._berjalan[kunci] = janji;
+    var lepas = function () { delete self._berjalan[kunci]; };
+    janji.then(lepas, lepas);
+    return janji;
+  },
+
+  _jalan: function (aksi, args, opsi) {
     opsi = opsi || {};
     if (opsi.loader !== false) Loader.show();
 
@@ -177,7 +256,37 @@ var Toast = {
   ok:   function (p) { this.tampil(p, 'ok'); },
   err:  function (p) { this.tampil(p, 'err', 5200); },
   warn: function (p) { this.tampil(p, 'warn', 4600); },
-  info: function (p) { this.tampil(p, ''); }
+  info: function (p) { this.tampil(p, ''); },
+
+  /**
+   * Pemberitahuan yang membawa satu tombol dan tidak hilang sendiri.
+   * Dipakai untuk hal yang perlu keputusan pengguna, mis. memuat ulang
+   * halaman karena ada versi baru.
+   */
+  aksi: function (pesan, labelTombol, saatDitekan) {
+    var el = document.createElement('div');
+    el.className = 'toast toast-aksi';
+    el.setAttribute('role', 'status');
+    el.innerHTML = ikon('info') + '<div>' + esc(pesan) + '</div>';
+
+    var tombol = document.createElement('button');
+    tombol.type = 'button';
+    tombol.className = 'toast-btn';
+    tombol.textContent = labelTombol;
+    tombol.onclick = function () { el.remove(); saatDitekan(); };
+
+    var tutup = document.createElement('button');
+    tutup.type = 'button';
+    tutup.className = 'toast-tutup';
+    tutup.setAttribute('aria-label', 'Tutup pemberitahuan');
+    tutup.innerHTML = ikon('x');
+    tutup.onclick = function () { el.remove(); };
+
+    el.appendChild(tombol);
+    el.appendChild(tutup);
+    $('toastArea').appendChild(el);
+    return el;
+  }
 };
 
 /* -------------------- 5. MODAL -------------------- */
