@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Kehadiran Rapat</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="loader" class="loader hidden"><div class="spinner"></div></div>
+<div id="toastArea" class="toast-area" aria-live="polite"></div>
+
+<!-- Kartu absensi; isinya dirakit oleh js/absen.js -->
+<div id="screenAbsen" class="public-wrap">
+  <div class="public-card" id="absenCard">
+    <div class="state-box">
+      <div class="spinner" style="border-color:var(--border);border-top-color:var(--primary);margin:0 auto"></div>
+      <p style="margin-top:14px">Memuat data rapat…</p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal dipakai bersama oleh inti.js -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this) Modal.tutup()">
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 class="card-title" id="modalTitle">Judul</h2>
+      <button class="row-btn" onclick="Modal.tutup()" aria-label="Tutup"><svg><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- Urutan wajib: config -> ikon -> inti -> absen -->
+<script src="js/config.js"></script>
+<script src="js/ikon.js"></script>
+<script src="js/inti.js"></script>
+<script src="js/absen.js"></script>
+</body>
+</html>

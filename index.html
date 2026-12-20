@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Agenda Rapat Digital</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ====================== PEMUAT GLOBAL ====================== -->
+<div id="loader" class="loader hidden"><div class="spinner"></div></div>
+<div id="toastArea" class="toast-area" aria-live="polite"></div>
+
+<!-- ====================================================================
+     A. HALAMAN LOGIN
+     ==================================================================== -->
+<div id="screenLogin" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="mark" id="loginLogoBox"><svg><use href="#ic-calendar"/></svg></div>
+      <h2 id="loginAppName">Agenda Rapat Digital</h2>
+      <p id="loginInstansi">Masuk untuk mengelola agenda rapat</p>
+    </div>
+    <form id="formLogin" autocomplete="on">
+      <div class="field" style="margin-bottom:14px">
+        <label for="loginEmail">Email</label>
+        <input type="email" id="loginEmail" required autocomplete="username" placeholder="nama@instansi.go.id">
+      </div>
+      <div class="field" style="margin-bottom:18px">
+        <label for="loginPass">Kata Sandi</label>
+        <input type="password" id="loginPass" required autocomplete="current-password" placeholder="••••••••">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="btnLogin">Masuk</button>
+    </form>
+    <p class="card-sub" style="text-align:center;margin:16px 0 0">
+      Peserta rapat tidak perlu akun — cukup pindai QR Code di ruang rapat.
+    </p>
+  </div>
+</div>
+
+<!-- ====================================================================
+     B. APLIKASI UTAMA
+     ==================================================================== -->
+<div id="screenApp" class="app-frame hidden">
+
+  <div class="sidebar-scrim" id="scrim" onclick="App.tutupSidebar()"></div>
+
+  <!-- ---------- SIDEBAR ---------- -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-profile">
+      <div class="side-avatar" id="avatar" tabindex="-1">A</div>
+      <div class="side-name" id="sideName">—</div>
+      <div class="side-email" id="sideEmail">—</div>
+    </div>
+
+    <ul class="side-nav">
+      <li data-admin><button class="nav-item active" data-page="dashboard"><svg><use href="#ic-dashboard"/></svg> Dashboard</button></li>
+      <li><button class="nav-item" data-page="agenda"><svg><use href="#ic-calendar"/></svg> Agenda Rapat</button></li>
+      <li><button class="nav-item" data-page="qr"><svg><use href="#ic-qr"/></svg> QR Absensi</button></li>
+      <li data-admin><button class="nav-item" data-page="dokumen"><svg><use href="#ic-file"/></svg> Dokumen Resume</button></li>
+      <li data-admin><button class="nav-item" data-page="laporan"><svg><use href="#ic-chart"/></svg> Laporan</button></li>
+      <li data-admin><button class="nav-item" data-page="pegawai"><svg><use href="#ic-users"/></svg> Master Pegawai</button></li>
+      <li data-admin><button class="nav-item" data-page="pengaturan"><svg><use href="#ic-settings"/></svg> Pengaturan</button></li>
+    </ul>
+
+    <div class="side-foot">
+      <button class="nav-item" onclick="App.logout()"><svg><use href="#ic-logout"/></svg> Logout</button>
+    </div>
+  </aside>
+
+  <!-- ---------- AREA UTAMA ---------- -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" onclick="App.bukaSidebar()" aria-label="Buka menu navigasi">
+        <svg><use href="#ic-menu"/></svg>
+      </button>
+      <h1 id="topTitle">Dashboard</h1>
+
+      <div class="search-box" id="searchBox">
+        <label for="globalSearch" class="sr-only">Cari agenda rapat</label>
+        <input type="search" id="globalSearch" placeholder="Cari agenda rapat...">
+        <svg><use href="#ic-search"/></svg>
+      </div>
+
+      <button class="icon-btn" id="btnSearchMobile" onclick="App.toggleSearchMobile()" aria-label="Cari">
+        <svg><use href="#ic-search"/></svg>
+      </button>
+      <button class="icon-btn" onclick="App.toggleTema()" id="btnTema" aria-label="Ganti mode tampilan">
+        <svg id="icTema"><use href="#ic-moon"/></svg>
+      </button>
+      <button class="icon-btn" onclick="App.bukaNotifikasi()" aria-label="Notifikasi">
+        <svg><use href="#ic-bell"/></svg>
+        <span class="dot hidden" id="notifDot"></span>
+      </button>
+    </header>
+
+    <div class="content" id="content">
+
+      <!-- ============ 1. DASHBOARD ============ -->
+      <section class="page active" id="page-dashboard">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Ringkasan</h2></div>
+          <div class="grid grid-4">
+            <div class="stat">
+              <div class="tile tile-1"><svg><use href="#ic-calendar"/></svg></div>
+              <div><div class="stat-num" id="stTotalRapat">0</div><div class="stat-lbl">Total Rapat</div></div>
+            </div>
+            <div class="stat">
+              <div class="tile tile-2"><svg><use href="#ic-clock"/></svg></div>
+              <div><div class="stat-num" id="stRapatHariIni">0</div><div class="stat-lbl">Rapat Hari Ini</div></div>
+            </div>
+            <div class="stat">
+              <div class="tile tile-3"><svg><use href="#ic-user-check"/></svg></div>
+              <div><div class="stat-num" id="stKehadiran">0</div><div class="stat-lbl">Total Kehadiran</div></div>
+            </div>
+            <div class="stat">
+              <div class="tile tile-4"><svg><use href="#ic-alert"/></svg></div>
+              <div><div class="stat-num" id="stBelumResume">0</div><div class="stat-lbl">Belum Diresume</div></div>
+              <span class="stat-info" role="img" aria-label="Rapat yang sudah selesai tetapi kesimpulannya masih kosong" title="Rapat yang sudah selesai tetapi kesimpulannya masih kosong."><svg><use href="#ic-info"/></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-3">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Peserta Terdaftar</h2>
+              <button class="row-btn" onclick="App.goto('pegawai')" aria-label="Buka master pegawai"><svg><use href="#ic-more"/></svg></button>
+            </div>
+            <div class="tile tile-2" style="width:52px;height:52px;margin-bottom:18px"><svg style="width:26px;height:26px"><use href="#ic-id"/></svg></div>
+            <div class="stat-num" style="font-size:34px" id="stPegawai">0</div>
+            <div class="stat-lbl">Pegawai Aktif</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Komposisi Peserta</h2></div>
+            <div class="donut-row">
+              <div class="chart-wrap h-donut"><canvas id="chDonut"></canvas></div>
+              <ul class="legend" id="legendDonut"></ul>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">10 Unit Kerja Paling Aktif</h2></div>
+            <div id="barTop"><div class="empty">Belum ada data kehadiran.</div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-2a">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Rapat vs Kehadiran</h2>
+              <span class="card-sub">6 bulan terakhir</span>
+            </div>
+            <div class="chart-wrap h-area"><canvas id="chArea"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Agenda Hari Ini</h2>
+              <a href="javascript:void(0)" onclick="App.goto('agenda')">Lihat semua</a>
+            </div>
+            <div id="agendaHariIni"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2. AGENDA RAPAT ============ -->
+      <section class="page" id="page-agenda">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Daftar Agenda Rapat</h2>
+            <button class="btn btn-primary btn-sm" onclick="Agenda.formBaru()"><svg><use href="#ic-plus"/></svg> Buat Agenda Baru</button>
+          </div>
+          <div class="tabs">
+            <button class="tab on" data-filter="hariini" onclick="Agenda.filter('hariini',this)">Hari Ini</button>
+            <button class="tab" data-filter="mendatang" onclick="Agenda.filter('mendatang',this)">Mendatang</button>
+            <button class="tab" data-filter="arsip" onclick="Agenda.filter('arsip',this)">Arsip</button>
+            <button class="tab" data-filter="semua" onclick="Agenda.filter('semua',this)">Semua</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data">
+              <thead><tr>
+                <th style="width:46px">No</th><th style="width:110px">Tanggal</th><th>Kegiatan</th>
+                <th>Tempat</th><th style="width:110px" class="c">Status</th>
+                <th style="width:80px" class="c">Peserta</th><th style="width:150px" class="c">Aksi</th>
+              </tr></thead>
+              <tbody id="tblAgenda"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 3. TULIS RESUME ============ -->
+      <section class="page" id="page-resume">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:10px">
+              <button class="row-btn" onclick="App.goto('agenda')" aria-label="Kembali ke daftar agenda"><svg><use href="#ic-back"/></svg></button>
+              <h2 class="card-title">Tulis Resume &amp; Notulen Rapat</h2>
+            </div>
+            <span class="badge badge-draft" id="resumeStatus">Draft</span>
+          </div>
+
+          <form id="formResume">
+            <input type="hidden" id="resumeId">
+            <div class="form-grid">
+              <div class="field">
+                <label for="rTanggal">Tanggal Agenda</label>
+                <input type="date" id="rTanggal" required>
+              </div>
+              <div class="field">
+                <label for="rJamMulai">Waktu Kegiatan (Jam Mulai - Jam Selesai)</label>
+                <div class="time-pair">
+                  <input type="time" id="rJamMulai" required>
+                  <span>-</span>
+                  <input type="time" id="rJamSelesai" required>
+                </div>
+              </div>
+              <div class="field">
+                <label for="rTempat">Tempat</label>
+                <input type="text" id="rTempat" required placeholder="Ruang Rapat Utama Lt. 2">
+              </div>
+              <div class="field">
+                <label for="rKegiatan">Kegiatan</label>
+                <input type="text" id="rKegiatan" required placeholder="Rapat Koordinasi Evaluasi Kinerja">
+              </div>
+
+              <div class="field full">
+                <label for="rKesimpulan">Kesimpulan</label>
+                <div class="editor-tool" role="toolbar" aria-label="Alat format teks">
+                  <button type="button" onclick="Editor.cmd('bold')" title="Tebal"><b>B</b> Tebal</button>
+                  <button type="button" onclick="Editor.cmd('italic')" title="Miring"><i>I</i> Miring</button>
+                  <button type="button" onclick="Editor.cmd('underline')" title="Garis Bawah"><u>U</u> Garis Bawah</button>
+                  <span class="sep"></span>
+                  <button type="button" onclick="Editor.cmd('insertOrderedList')">Daftar Berurut</button>
+                  <button type="button" onclick="Editor.cmd('insertUnorderedList')">Daftar Tak Berurut</button>
+                  <span class="sep"></span>
+                  <button type="button" onclick="Editor.tabel()">Tabel</button>
+                  <button type="button" onclick="Editor.cmd('justifyLeft')">Kiri</button>
+                  <button type="button" onclick="Editor.cmd('justifyCenter')">Tengah</button>
+                  <button type="button" onclick="Editor.cmd(&#39;removeFormat&#39;)">Bersihkan</button>
+                  <button type="button" onclick="Editor.rapikan()" title="Buang paragraf kosong &amp; sisa format tempelan">Rapikan</button>
+                </div>
+                <div class="editor-area" id="rKesimpulan" contenteditable="true" role="textbox" aria-multiline="true"
+                     data-ph="Tulis ringkasan hasil rapat di sini..."></div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Foto Dokumentasi</h2>
+              <span class="card-sub">Maksimal 12 foto. Dicetak sebagai halaman tersendiri pada dokumen rapat.</span>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="Foto.pilih()"><svg><use href="#ic-image"/></svg> Unggah Foto</button>
+          </div>
+          <input type="file" id="fileFoto" accept="image/*" multiple capture="environment" class="hidden">
+          <div id="galeriFoto"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Daftar Kehadiran Real-time</h2>
+            <div class="btn-row">
+              <button class="btn btn-soft btn-sm" onclick="Resume.muatKehadiran(true)"><svg><use href="#ic-refresh"/></svg> Segarkan</button>
+              <button class="btn btn-primary btn-sm" onclick="Resume.buatQr()"><svg><use href="#ic-qr"/></svg> Buat QR Code</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data">
+              <thead><tr>
+                <th style="width:46px">No</th><th style="width:104px">Urutan</th><th>Nama</th><th>Instansi</th>
+                <th style="width:80px" class="c">Resume</th><th style="width:120px" class="c">TTD</th>
+                <th style="width:64px" class="c">Aksi</th>
+              </tr></thead>
+              <tbody id="tblKehadiran"></tbody>
+            </table>
+          </div>
+
+          <div class="btn-row end" style="margin-top:18px">
+            <button class="btn btn-soft" onclick="App.goto('agenda')">Tutup</button>
+            <button class="btn btn-outline" onclick="Resume.pratinjau()"><svg><use href="#ic-eye"/></svg> Pratinjau</button>
+            <button class="btn btn-primary" onclick="Resume.simpan()"><svg><use href="#ic-save"/></svg> Simpan</button>
+            <button class="btn btn-danger" onclick="Resume.akhiri()">Akhiri Rapat</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 4. QR ABSENSI ============ -->
+      <section class="page" id="page-qr">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">QR Absensi Rapat Berjalan</h2></div>
+          <p class="card-sub" style="margin:-8px 0 16px">
+            Pilih rapat berstatus <b>Berlangsung</b>, lalu tampilkan QR di layar atau proyektor ruang rapat.
+          </p>
+          <div id="qrDaftar"></div>
+        </div>
+      </section>
+
+      <!-- ============ 5. DOKUMEN RESUME ============ -->
+      <section class="page" id="page-dokumen">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Arsip Dokumen Resume</h2></div>
+          <div class="table-scroll">
+            <table class="data">
+              <thead><tr>
+                <th style="width:46px">No</th><th style="width:110px">Tanggal</th><th>Kegiatan</th>
+                <th>Tempat</th><th style="width:80px" class="c">Peserta</th><th style="width:170px" class="c">Dokumen</th>
+              </tr></thead>
+              <tbody id="tblDokumen"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 6. LAPORAN ============ -->
+      <section class="page" id="page-laporan">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Laporan per Rentang Waktu</h2></div>
+          <div class="form-grid" style="grid-template-columns:repeat(4,1fr);align-items:end">
+            <div class="field"><label for="lapDari">Dari Tanggal</label><input type="date" id="lapDari"></div>
+            <div class="field"><label for="lapSampai">Sampai Tanggal</label><input type="date" id="lapSampai"></div>
+            <div class="field full" style="grid-column:span 2">
+              <label>Pintasan</label>
+              <div class="btn-row">
+                <button class="btn btn-soft btn-sm" onclick="Laporan.pintasan('bulan')">Bulan Ini</button>
+                <button class="btn btn-soft btn-sm" onclick="Laporan.pintasan('triwulan')">Triwulan Ini</button>
+                <button class="btn btn-soft btn-sm" onclick="Laporan.pintasan('tahun')">Tahun Ini</button>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:18px">
+            <button class="btn btn-primary" onclick="Laporan.tampilkan()"><svg><use href="#ic-search"/></svg> Tampilkan</button>
+            <button class="btn btn-outline" onclick="Laporan.excel()"><svg><use href="#ic-download"/></svg> Unduh Excel</button>
+            <button class="btn btn-primary" onclick="Laporan.pdf()"><svg><use href="#ic-printer"/></svg> Cetak PDF</button>
+          </div>
+        </div>
+
+        <div class="card hidden" id="lapHasil">
+          <div class="card-head"><h2 class="card-title">Hasil</h2><span class="card-sub" id="lapRingkas"></span></div>
+          <div class="table-scroll">
+            <table class="data">
+              <thead><tr>
+                <th style="width:46px">No</th><th style="width:110px">Tanggal</th><th>Kegiatan</th>
+                <th>Tempat</th><th style="width:110px" class="c">Status</th><th style="width:80px" class="c">Peserta</th>
+              </tr></thead>
+              <tbody id="tblLaporan"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 7. MASTER PEGAWAI ============ -->
+      <section class="page" id="page-pegawai">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Master Pegawai</h2>
+            <div class="btn-row">
+              <button class="btn btn-soft btn-sm" onclick="Pegawai.formImpor()"><svg><use href="#ic-upload"/></svg> Impor CSV</button>
+              <button class="btn btn-primary btn-sm" onclick="Pegawai.form()"><svg><use href="#ic-plus"/></svg> Tambah Pegawai</button>
+            </div>
+          </div>
+          <div class="field" style="max-width:340px;margin-bottom:16px">
+            <label for="cariPegawai" class="sr-only">Cari pegawai</label>
+            <input type="search" id="cariPegawai" placeholder="Cari nama, NIK, NIP, atau instansi...">
+          </div>
+          <div class="table-scroll">
+            <table class="data">
+              <thead><tr>
+                <th style="width:46px">No</th><th style="width:200px">NIK / NIP</th><th>Nama</th>
+                <th>Instansi</th><th style="width:120px">No. Telp</th>
+                <th style="width:60px" class="c">L/P</th><th style="width:90px" class="c">Status</th>
+                <th style="width:88px" class="c">Aksi</th>
+              </tr></thead>
+              <tbody id="tblPegawai"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 8. PENGATURAN ============ -->
+      <section class="page" id="page-pengaturan">
+        <div class="tabs">
+          <button class="tab on" onclick="Setting.tab('identitas',this)">Identitas &amp; Tema</button>
+          <button class="tab" onclick="Setting.tab('kehadiran',this)">Halaman Kehadiran</button>
+          <button class="tab" onclick="Setting.tab('akun',this)">Akun Pengguna</button>
+          <button class="tab" onclick="Setting.tab('log',this)">Log Aktivitas</button>
+          <button class="tab" onclick="Setting.tab('migrasi',this)">Migrasi Data</button>
+        </div>
+
+        <!-- 8a. Identitas & Tema -->
+        <div id="set-identitas">
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;gap:12px;align-items:flex-start">
+                  <div class="tile tile-2"><svg><use href="#ic-building"/></svg></div>
+                  <div>
+                    <h2 class="card-title">Identitas Instansi &amp; Kop Dokumen</h2>
+                    <span class="card-sub">Teks resmi yang tampil pada kop notulen dan laporan rapat.</span>
+                  </div>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgFrontendUrl">URL Frontend (GitHub Pages)</label>
+                <input type="text" id="cfgFrontendUrl" placeholder="https://namaanda.github.io/agenda-rapat">
+                <span class="hint">Alamat halaman ini. Dipakai menyusun tautan QR absensi, tanpa garis miring di akhir.</span>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgNamaPemda">Baris Atas Kop</label>
+                <input type="text" id="cfgNamaPemda" placeholder="PEMERINTAH PROVINSI JAWA TIMUR">
+                <span class="hint">Baris pertama kop, di atas nama dinas. Kosongkan bila tidak dipakai.</span>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgNamaInstansi">Nama Instansi</label>
+                <input type="text" id="cfgNamaInstansi" placeholder="DINAS PEKERJAAN UMUM SUMBER DAYA AIR">
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgAlamat">Alamat &amp; Keterangan Kop</label>
+                <textarea id="cfgAlamat" rows="3" placeholder="Jalan, kota, kode pos&#10;Telepon&#10;Laman dan pos-el"></textarea>
+                <span class="hint">Setiap baris baru di sini jadi baris baru pada kop dokumen.</span>
+              </div>
+
+              <div class="grid grid-2">
+                <div class="card" style="margin:0;background:var(--surface-sunken)">
+                  <div style="display:flex;gap:12px;align-items:center">
+                    <div class="public-logo" style="width:56px;height:56px;margin:0"><img id="prevLogo" alt="Logo instansi" style="display:none"></div>
+                    <div>
+                      <div style="font-weight:600;font-size:13.5px">Logo Instansi</div>
+                      <div class="card-sub">PNG, JPG, WEBP, SVG &middot; maks 5 MB</div>
+                    </div>
+                  </div>
+                  <div class="btn-row" style="margin-top:12px;flex-wrap:nowrap">
+                    <button class="btn btn-soft btn-sm" style="flex:1" onclick="Setting.pilihAset('logo')">
+                      <svg><use href="#ic-upload"/></svg> Unggah &amp; Atur
+                    </button>
+                    <button class="btn btn-soft btn-sm" onclick="Setting.hapusAset('logo')" aria-label="Hapus logo" title="Hapus logo">
+                      <svg><use href="#ic-trash"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="card" style="margin:0;background:var(--surface-sunken)">
+                  <div style="display:flex;gap:12px;align-items:center">
+                    <div class="public-logo kotak" style="width:56px;height:56px;margin:0"><img id="prevThumb" alt="Thumbnail aplikasi" style="display:none"></div>
+                    <div>
+                      <div style="font-weight:600;font-size:13.5px">Thumbnail Aplikasi</div>
+                      <div class="card-sub">Bingkai persegi &middot; maks 5 MB</div>
+                    </div>
+                  </div>
+                  <div class="btn-row" style="margin-top:12px;flex-wrap:nowrap">
+                    <button class="btn btn-soft btn-sm" style="flex:1" onclick="Setting.pilihAset('thumb')">
+                      <svg><use href="#ic-upload"/></svg> Unggah &amp; Atur
+                    </button>
+                    <button class="btn btn-soft btn-sm" onclick="Setting.hapusAset('thumb')" aria-label="Hapus thumbnail" title="Hapus thumbnail">
+                      <svg><use href="#ic-trash"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <input type="file" id="fileAset" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;gap:12px;align-items:flex-start">
+                  <div class="tile tile-3"><svg><use href="#ic-palette"/></svg></div>
+                  <div>
+                    <h2 class="card-title">Kustomisasi Tema &amp; Warna</h2>
+                    <span class="card-sub">Warna antarmuka aplikasi, bukan dokumen cetak.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" style="margin-bottom:12px;background:var(--surface-sunken)">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="flex:1">
+                    <div style="font-weight:600;font-size:13.5px">Warna Utama</div>
+                    <div class="card-sub">Tombol aksi &amp; sorotan aktif</div>
+                  </div>
+                  <input type="color" id="cfgWarnaPrimer" style="width:46px;height:38px;min-height:0;padding:2px;border-radius:8px">
+                  <input type="text" id="cfgWarnaPrimerTxt" style="width:104px;min-height:38px" maxlength="7">
+                </div>
+              </div>
+
+              <div class="card" style="margin-bottom:16px;background:var(--surface-sunken)">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="flex:1">
+                    <div style="font-weight:600;font-size:13.5px">Warna Sidebar</div>
+                    <div class="card-sub">Latar navigasi utama kiri</div>
+                  </div>
+                  <input type="color" id="cfgWarnaSidebar" style="width:46px;height:38px;min-height:0;padding:2px;border-radius:8px">
+                  <input type="text" id="cfgWarnaSidebarTxt" style="width:104px;min-height:38px" maxlength="7">
+                </div>
+              </div>
+
+              <div class="field" style="margin-bottom:18px">
+                <label>Mode Tampilan Default</label>
+                <div class="segment" id="segTema">
+                  <button type="button" data-tema="light" onclick="Setting.pilihTema('light')">Terang</button>
+                  <button type="button" data-tema="dark" onclick="Setting.pilihTema('dark')">Gelap</button>
+                  <button type="button" data-tema="system" onclick="Setting.pilihTema('system')">Ikuti Sistem</button>
+                </div>
+              </div>
+
+              <div class="btn-row end">
+                <button class="btn btn-soft" onclick="Setting.reset()">Reset Warna</button>
+                <button class="btn btn-primary" onclick="Setting.simpan()"><svg><use href="#ic-save"/></svg> Simpan Pengaturan</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;gap:12px;align-items:flex-start">
+                <div class="tile tile-4"><svg><use href="#ic-file"/></svg></div>
+                <div>
+                  <h2 class="card-title">Tata Letak Kop Surat</h2>
+                  <span class="card-sub">Jenis huruf, ukuran, gaya, dan perataan untuk tiap baris kop dokumen cetak.</span>
+                </div>
+              </div>
+              <button class="btn btn-soft btn-sm" onclick="Kop.reset()">Kembalikan Bawaan</button>
+            </div>
+
+            <div class="kop-pratinjau" id="kopPratinjau">
+              <div class="kop-pv-logo" id="kopPvLogoBox"><img id="kopPvLogo" alt=""></div>
+              <div class="kop-pv-teks">
+                <div class="kop-pv-pemda" id="kopPvPemda"></div>
+                <div class="kop-pv-nama" id="kopPvNama"></div>
+                <div class="kop-pv-alamat" id="kopPvAlamat"></div>
+              </div>
+            </div>
+            <div id="kopPvGaris"></div>
+            <p class="card-sub" style="text-align:center;margin:8px 0 18px">Pratinjau &mdash; sama dengan hasil cetaknya</p>
+
+            <div class="kop-baris">
+              <div class="kop-baris-judul">Baris Atas Kop<span>mis. PEMERINTAH PROVINSI …</span></div>
+              <div class="kop-alat">
+                <select id="kopPemdaFont" onchange="Kop.perbarui()" aria-label="Jenis huruf Baris Atas Kop">
+                  <option value="arial">Arial</option>
+                  <option value="times">Times New Roman</option>
+                  <option value="georgia">Georgia</option>
+                  <option value="garamond">Garamond</option>
+                  <option value="cambria">Cambria</option>
+                  <option value="bookman">Bookman Old Style</option>
+                  <option value="calibri">Calibri</option>
+                  <option value="tahoma">Tahoma</option>
+                  <option value="verdana">Verdana</option>
+                  <option value="trebuchet">Trebuchet MS</option>
+                  <option value="courier">Courier New</option>
+                </select>
+                <input type="number" id="kopPemdaUkuran" min="6" max="36" step="0.5" oninput="Kop.perbarui()" aria-label="Ukuran huruf Baris Atas Kop">
+                <span class="satuan">pt</span>
+                <button type="button" class="alat-btn" id="kopPemdaTebal" onclick="Kop.alih('kopPemdaTebal')" title="Tebal" aria-label="Tebal Baris Atas Kop"><b>B</b></button>
+                <button type="button" class="alat-btn" id="kopPemdaMiring" onclick="Kop.alih('kopPemdaMiring')" title="Miring" aria-label="Miring Baris Atas Kop"><i>I</i></button>
+                <button type="button" class="alat-btn" id="kopPemdaKapital" onclick="Kop.alih('kopPemdaKapital')" title="HURUF BESAR" aria-label="Huruf besar Baris Atas Kop">AA</button>
+                <span class="alat-pisah"></span>
+                <button type="button" class="alat-btn" data-rata="left" onclick="Kop.rata('Pemda','left')" title="Rata kiri" aria-label="Rata kiri Baris Atas Kop">&#9664;</button>
+                <button type="button" class="alat-btn" data-rata="center" onclick="Kop.rata('Pemda','center')" title="Rata tengah" aria-label="Rata tengah Baris Atas Kop">&#8801;</button>
+                <button type="button" class="alat-btn" data-rata="right" onclick="Kop.rata('Pemda','right')" title="Rata kanan" aria-label="Rata kanan Baris Atas Kop">&#9654;</button>
+                <span class="alat-pisah"></span>
+                <input type="number" id="kopPemdaSpasi" min="-1" max="8" step="0.1" oninput="Kop.perbarui()" aria-label="Jarak antarhuruf Baris Atas Kop">
+                <span class="satuan">px jarak huruf</span>
+              </div>
+            </div>
+            <div class="kop-baris">
+              <div class="kop-baris-judul">Nama Instansi<span>baris utama kop</span></div>
+              <div class="kop-alat">
+                <select id="kopNamaFont" onchange="Kop.perbarui()" aria-label="Jenis huruf Nama Instansi">
+                  <option value="arial">Arial</option>
+                  <option value="times">Times New Roman</option>
+                  <option value="georgia">Georgia</option>
+                  <option value="garamond">Garamond</option>
+                  <option value="cambria">Cambria</option>
+                  <option value="bookman">Bookman Old Style</option>
+                  <option value="calibri">Calibri</option>
+                  <option value="tahoma">Tahoma</option>
+                  <option value="verdana">Verdana</option>
+                  <option value="trebuchet">Trebuchet MS</option>
+                  <option value="courier">Courier New</option>
+                </select>
+                <input type="number" id="kopNamaUkuran" min="6" max="36" step="0.5" oninput="Kop.perbarui()" aria-label="Ukuran huruf Nama Instansi">
+                <span class="satuan">pt</span>
+                <button type="button" class="alat-btn" id="kopNamaTebal" onclick="Kop.alih('kopNamaTebal')" title="Tebal" aria-label="Tebal Nama Instansi"><b>B</b></button>
+                <button type="button" class="alat-btn" id="kopNamaMiring" onclick="Kop.alih('kopNamaMiring')" title="Miring" aria-label="Miring Nama Instansi"><i>I</i></button>
+                <button type="button" class="alat-btn" id="kopNamaKapital" onclick="Kop.alih('kopNamaKapital')" title="HURUF BESAR" aria-label="Huruf besar Nama Instansi">AA</button>
+                <span class="alat-pisah"></span>
+                <button type="button" class="alat-btn" data-rata="left" onclick="Kop.rata('Nama','left')" title="Rata kiri" aria-label="Rata kiri Nama Instansi">&#9664;</button>
+                <button type="button" class="alat-btn" data-rata="center" onclick="Kop.rata('Nama','center')" title="Rata tengah" aria-label="Rata tengah Nama Instansi">&#8801;</button>
+                <button type="button" class="alat-btn" data-rata="right" onclick="Kop.rata('Nama','right')" title="Rata kanan" aria-label="Rata kanan Nama Instansi">&#9654;</button>
+                <span class="alat-pisah"></span>
+                <input type="number" id="kopNamaSpasi" min="-1" max="8" step="0.1" oninput="Kop.perbarui()" aria-label="Jarak antarhuruf Nama Instansi">
+                <span class="satuan">px jarak huruf</span>
+              </div>
+            </div>
+            <div class="kop-baris">
+              <div class="kop-baris-judul">Alamat &amp; Keterangan<span>boleh beberapa baris</span></div>
+              <div class="kop-alat">
+                <select id="kopAlamatFont" onchange="Kop.perbarui()" aria-label="Jenis huruf Alamat &amp; Keterangan">
+                  <option value="arial">Arial</option>
+                  <option value="times">Times New Roman</option>
+                  <option value="georgia">Georgia</option>
+                  <option value="garamond">Garamond</option>
+                  <option value="cambria">Cambria</option>
+                  <option value="bookman">Bookman Old Style</option>
+                  <option value="calibri">Calibri</option>
+                  <option value="tahoma">Tahoma</option>
+                  <option value="verdana">Verdana</option>
+                  <option value="trebuchet">Trebuchet MS</option>
+                  <option value="courier">Courier New</option>
+                </select>
+                <input type="number" id="kopAlamatUkuran" min="6" max="36" step="0.5" oninput="Kop.perbarui()" aria-label="Ukuran huruf Alamat &amp; Keterangan">
+                <span class="satuan">pt</span>
+                <button type="button" class="alat-btn" id="kopAlamatTebal" onclick="Kop.alih('kopAlamatTebal')" title="Tebal" aria-label="Tebal Alamat &amp; Keterangan"><b>B</b></button>
+                <button type="button" class="alat-btn" id="kopAlamatMiring" onclick="Kop.alih('kopAlamatMiring')" title="Miring" aria-label="Miring Alamat &amp; Keterangan"><i>I</i></button>
+                <button type="button" class="alat-btn" id="kopAlamatKapital" onclick="Kop.alih('kopAlamatKapital')" title="HURUF BESAR" aria-label="Huruf besar Alamat &amp; Keterangan">AA</button>
+                <span class="alat-pisah"></span>
+                <button type="button" class="alat-btn" data-rata="left" onclick="Kop.rata('Alamat','left')" title="Rata kiri" aria-label="Rata kiri Alamat &amp; Keterangan">&#9664;</button>
+                <button type="button" class="alat-btn" data-rata="center" onclick="Kop.rata('Alamat','center')" title="Rata tengah" aria-label="Rata tengah Alamat &amp; Keterangan">&#8801;</button>
+                <button type="button" class="alat-btn" data-rata="right" onclick="Kop.rata('Alamat','right')" title="Rata kanan" aria-label="Rata kanan Alamat &amp; Keterangan">&#9654;</button>
+                <span class="alat-pisah"></span>
+                <input type="number" id="kopAlamatSpasi" min="-1" max="8" step="0.1" oninput="Kop.perbarui()" aria-label="Jarak antarhuruf Alamat &amp; Keterangan">
+                <span class="satuan">px jarak huruf</span>
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns:repeat(4,1fr);margin-top:14px">
+              <div class="field">
+                <label for="kopJarakBaris">Jarak Baris Alamat <span id="valAlamatSpasi" class="hint"></span></label>
+                <input type="range" id="kopJarakBaris" min="1" max="2.4" step="0.05" oninput="Kop.perbarui()">
+              </div>
+              <div class="field">
+                <label for="kopLogoTinggi">Tinggi Logo <span id="valLogoTinggi" class="hint"></span></label>
+                <input type="range" id="kopLogoTinggi" min="36" max="130" step="2" oninput="Kop.perbarui()">
+              </div>
+              <div class="field">
+                <label for="kopLogoPosisi">Posisi Logo</label>
+                <select id="kopLogoPosisi" onchange="Kop.perbarui()">
+                  <option value="kiri">Kiri teks</option>
+                  <option value="kanan">Kanan teks</option>
+                  <option value="atas">Atas, di tengah</option>
+                  <option value="tanpa">Tanpa logo</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="kopGaris">Garis Bawah Kop</label>
+                <select id="kopGaris" onchange="Kop.perbarui()">
+                  <option value="tebal">Satu garis tebal</option>
+                  <option value="ganda">Tebal + tipis</option>
+                  <option value="tipis">Satu garis tipis</option>
+                  <option value="tanpa">Tanpa garis</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="btn-row end" style="margin-top:16px">
+              <button class="btn btn-primary" onclick="Setting.simpan()"><svg><use href="#ic-save"/></svg> Simpan Pengaturan</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;gap:12px;align-items:flex-start">
+                <div class="tile tile-1"><svg><use href="#ic-key"/></svg></div>
+                <div>
+                  <h2 class="card-title">Keamanan Akun Saya</h2>
+                  <span class="card-sub">Ganti kata sandi akun yang sedang masuk.</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-grid" style="grid-template-columns:repeat(3,1fr);align-items:end">
+              <div class="field"><label for="pwLama">Kata Sandi Lama</label><input type="password" id="pwLama" autocomplete="current-password"></div>
+              <div class="field"><label for="pwBaru">Kata Sandi Baru</label><input type="password" id="pwBaru" autocomplete="new-password"></div>
+              <div class="field"><button class="btn btn-primary" onclick="Setting.gantiSandi()">Ganti Kata Sandi</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8b. Halaman Kehadiran: daftar instansi + teks yang bisa disunting -->
+        <div id="set-kehadiran" class="hidden">
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;gap:12px;align-items:flex-start">
+                  <div class="tile tile-2"><svg><use href="#ic-building"/></svg></div>
+                  <div>
+                    <h2 class="card-title">Daftar Instansi</h2>
+                    <span class="card-sub">Isi dropdown yang dipilih peserta saat menekan tombol Instansi Dalam.</span>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row" style="margin-bottom:14px">
+                <button class="btn btn-primary btn-sm" onclick="Setting.formInstansi()"><svg><use href="#ic-plus"/></svg> Tambah Instansi</button>
+                <button class="btn btn-soft btn-sm" onclick="Setting.tarikInstansi()"><svg><use href="#ic-refresh"/></svg> Tarik dari Master Pegawai</button>
+              </div>
+              <div class="table-scroll">
+                <table class="data" style="min-width:420px">
+                  <thead><tr>
+                    <th style="width:70px" class="c">Urutan</th><th>Nama Instansi</th>
+                    <th style="width:110px">Singkatan</th><th style="width:90px" class="c">Status</th>
+                    <th style="width:88px" class="c">Aksi</th>
+                  </tr></thead>
+                  <tbody id="tblInstansi"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;gap:12px;align-items:flex-start">
+                  <div class="tile tile-3"><svg><use href="#ic-qr"/></svg></div>
+                  <div>
+                    <h2 class="card-title">Teks &amp; Perilaku Halaman Absensi</h2>
+                    <span class="card-sub">Tampilan yang dilihat peserta setelah memindai QR Code.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgAbsenJudul">Judul Halaman</label>
+                <input type="text" id="cfgAbsenJudul" placeholder="KEHADIRAN RAPAT">
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label for="cfgAbsenSub">Baris Keterangan</label>
+                <input type="text" id="cfgAbsenSub" placeholder="Kosongkan untuk memakai nama kegiatan rapat">
+              </div>
+              <div class="form-grid" style="margin-bottom:14px">
+                <div class="field">
+                  <label for="cfgLabelDalam">Label Tombol Instansi Internal</label>
+                  <input type="text" id="cfgLabelDalam" placeholder="Instansi Dalam">
+                </div>
+                <div class="field">
+                  <label for="cfgLabelLuar">Label Tombol Instansi Luar</label>
+                  <input type="text" id="cfgLabelLuar" placeholder="Instansi Luar">
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:16px">
+                <label for="cfgAbsenSukses">Pesan Setelah Berhasil</label>
+                <textarea id="cfgAbsenSukses" rows="2" placeholder="Kehadiran Anda sudah tersimpan..."></textarea>
+              </div>
+
+              <div class="choice-grid" style="margin-bottom:18px">
+                <label class="choice"><input type="checkbox" id="cfgWajibTelp" onchange="Setting.tandai(this)"> Nomor telepon wajib diisi</label>
+                <label class="choice"><input type="checkbox" id="cfgTampilJk" onchange="Setting.tandai(this)"> Tampilkan jenis kelamin</label>
+                <label class="choice" style="grid-column:1/-1"><input type="checkbox" id="cfgInstansiBebas" onchange="Setting.tandai(this)"> Izinkan peserta internal mengetik instansi di luar daftar</label>
+              </div>
+
+              <div class="btn-row end">
+                <button class="btn btn-primary" onclick="Setting.simpanAbsen()"><svg><use href="#ic-save"/></svg> Simpan Halaman Kehadiran</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8c. Akun Pengguna -->
+        <div id="set-akun" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Akun Pengguna</h2>
+              <button class="btn btn-primary btn-sm" onclick="Setting.formUser()"><svg><use href="#ic-plus"/></svg> Tambah Pengguna</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data">
+                <thead><tr>
+                  <th>Nama</th><th>Email</th><th style="width:110px" class="c">Peran</th>
+                  <th style="width:100px" class="c">Status</th><th style="width:88px" class="c">Aksi</th>
+                </tr></thead>
+                <tbody id="tblUser"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8d. Log Aktivitas -->
+        <div id="set-log" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Log Aktivitas</h2>
+              <button class="btn btn-soft btn-sm" onclick="Setting.muatLog()"><svg><use href="#ic-refresh"/></svg> Segarkan</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data">
+                <thead><tr>
+                  <th style="width:160px">Waktu</th><th style="width:190px">Pengguna</th>
+                  <th style="width:150px">Aksi</th><th style="width:130px">ID Agenda</th><th>Keterangan</th>
+                </tr></thead>
+                <tbody id="tblLog"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8e. Migrasi Data -->
+        <div id="set-migrasi" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;gap:12px;align-items:flex-start">
+                <div class="tile tile-4"><svg><use href="#ic-db"/></svg></div>
+                <div>
+                  <h2 class="card-title">Migrasi Data dari Aplikasi Lama</h2>
+                  <span class="card-sub">Spreadsheet lama hanya dibaca dan tidak pernah diubah.</span>
+                </div>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:14px">
+              <label for="migId">ID atau URL Spreadsheet Lama</label>
+              <input type="text" id="migId" placeholder="1AbCdEf... atau tempel URL lengkapnya">
+              <span class="hint">Spreadsheet lama wajib berada di akun Google yang sama agar ID berkas Drive tetap valid.</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-outline" onclick="Setting.migrasi(true)"><svg><use href="#ic-eye"/></svg> Pindai Dahulu (Dry-Run)</button>
+              <button class="btn btn-primary" onclick="Setting.migrasi(false)"><svg><use href="#ic-db"/></svg> Jalankan Migrasi</button>
+            </div>
+            <div id="migHasil" style="margin-top:18px"></div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /screenApp -->
+
+<!-- ====================================================================
+     C. MODAL
+     ==================================================================== -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this) Modal.tutup()">
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 class="card-title" id="modalTitle">Judul</h2>
+      <button class="row-btn" onclick="Modal.tutup()" aria-label="Tutup"><svg><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- Pustaka grafik & QR dari CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+
+<!-- Urutan wajib: config -> ikon -> inti -> app -->
+<script src="js/config.js"></script>
+<script src="js/ikon.js"></script>
+<script src="js/inti.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
