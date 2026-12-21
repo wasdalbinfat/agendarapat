@@ -920,6 +920,29 @@ input[type=range] {
 .input-mata:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .input-mata svg { width: 17px; height: 17px; }
 
+/* Tombol aksi di dalam kolom isian (mis. "Pakai alamat halaman ini") */
+.input-aksi input.ada-tombol { padding-right: 212px; }
+.input-tombol {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border: 1px solid var(--border); cursor: pointer;
+  background: var(--surface-sunken); color: var(--text);
+  border-radius: var(--r-btn); font-family: inherit;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  transition: background var(--fast), border-color var(--fast);
+}
+.input-tombol:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.input-tombol:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.input-tombol svg { width: 14px; height: 14px; flex: 0 0 auto; }
+
+@media (max-width: 620px) {
+  /* Di layar sempit tombolnya turun ke bawah kolom agar isian tetap terbaca. */
+  .input-aksi input.ada-tombol { padding-right: 12px; }
+  .input-tombol {
+    position: static; transform: none; margin-top: 8px; width: 100%; justify-content: center;
+  }
+}
+
 /* Kotak centang kecil yang dipakai di login dan modal */
 .cek-kecil {
   display: inline-flex; align-items: center; gap: 8px;

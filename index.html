@@ -449,8 +449,17 @@
               </div>
               <div class="field" style="margin-bottom:14px">
                 <label for="cfgFrontendUrl">URL Frontend (GitHub Pages)</label>
-                <input type="text" id="cfgFrontendUrl" placeholder="https://namaanda.github.io/agenda-rapat">
-                <span class="hint">Alamat halaman ini. Dipakai menyusun tautan QR absensi, tanpa garis miring di akhir.</span>
+                <div class="input-aksi">
+                  <input type="text" id="cfgFrontendUrl" class="ada-tombol"
+                         placeholder="https://namaanda.github.io/agenda-rapat">
+                  <button type="button" class="input-tombol" onclick="Setting.pakaiAlamatIni()">
+                    <svg aria-hidden="true"><use href="#ic-link"/></svg> Pakai alamat halaman ini
+                  </button>
+                </div>
+                <span class="hint">Dipakai menyusun tautan di dalam QR absensi. Harus alamat
+                  <b>situsnya</b> (<code>nama.github.io/repo</code>) — bukan alamat halaman
+                  repositori (<code>github.com/nama/repo</code>), yang akan membuat QR menunjuk
+                  ke halaman kode.</span>
               </div>
               <div class="field" style="margin-bottom:14px">
                 <label for="cfgNamaPemda">Baris Atas Kop</label>

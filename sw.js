@@ -16,7 +16,7 @@
       tanda tangan yang sedang digambar tidak hilang begitu saja.
    ========================================================================== */
 
-var VERSI = 'arp-v2.0.2';
+var VERSI = 'arp-v2.0.4';
 var CACHE_INTI = VERSI + '-inti';
 
 /* Berkas yang membentuk tampilan. Diambil saat pemasangan agar kunjungan
